@@ -70,5 +70,8 @@ jobs:
           corepack enable
           yarn install --immutable
 
+      - name: Lint
+        run: yarn lint
+
       - name: Generate
         run: yarn generate
