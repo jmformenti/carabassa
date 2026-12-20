@@ -24,7 +24,7 @@ jobs:
     if: |
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'issues' && github.event.label.name == 'ready-to-implement')
-    uses: jmformenti/patufet/.github/workflows/implement.yml@v1
+    uses: jmformenti/patufet/.github/workflows/implement.yml@feat/matt-flow
     permissions:
       contents: write
       pull-requests: write
@@ -42,7 +42,7 @@ jobs:
   # fix-e2e (e2e failed). A person adding a verdict label starts the stage that follows it.
   pull-request:
     if: github.event_name == 'pull_request'
-    uses: jmformenti/patufet/.github/workflows/pull-request.yml@v1
+    uses: jmformenti/patufet/.github/workflows/pull-request.yml@feat/matt-flow
     permissions: # the most a stage needs; each stage narrows them
       contents: write # fix-review pushes; review and e2e only read
       pull-requests: write
