@@ -31,8 +31,15 @@ first follow steps 1 to 3 of `.claude/commands/plan-issue.md` for issue #$ARGUME
      stories it covers and the decisions it needs, the testing decisions included. Name files
      only where a decision fixes them: the code will have changed by the time the slice starts.
 4. Show me the spec and the plans, and iterate on them with me until I explicitly approve
-   them. Point out the test seams: they are where the implementer will write its tests.
-5. Only when I confirm:
+   them. Point out the test seams: they are where the implementer will write its tests. An
+   approval of the spec and plans (such as "ok" or "Start the plan") approves their content,
+   not their publication: then end your reply with one question, in a paragraph of its own,
+   that names the actions and the issues, such as "Shall I post the spec on issue
+   #$ARGUMENTS, create the slices as sub-issues with their plans, and add the `<ready label>`
+   label to <the slices without blockers>, which starts their automatic implementation?".
+   Skip the question only when my own message already asks for all of them, in words like
+   "create the slices and add the label".
+5. Only when I answer yes to that question, or ask for those actions myself:
    1. Post the spec on issue #$ARGUMENTS as a comment that starts with the line
       `<!-- patufet:spec -->`. Issue #$ARGUMENTS itself gets no plan and no ready label.
    2. Create the slices in order, blockers first, so that each one can name its blockers:
