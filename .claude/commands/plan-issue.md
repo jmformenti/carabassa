@@ -46,29 +46,42 @@ is split into smaller issues, each with its own plan. Follow these steps:
    answer. A small clear issue or a bug needs no discussion: say "one pull request" and go on.
    On a re-run, keep the size of the previous plan.
 5. Write the plan. **Do not implement anything yet.**
-   - **One pull request.** The plan holds what to build, the acceptance criteria, the tests
-     (each behaviour to test and the public interface it is tested through: an endpoint, a
-     component, a public function), the files to touch, API/data changes if any, how it will
-     be verified (which tests, which build), and a `### Decisions` section listing each
-     decision settled in step 3 with its reason. For a bug, the first test is the one that
-     reproduces it.
-   - **A split.** First propose the slices as a numbered list, and iterate on it with me until
-     I approve it. Each slice is a vertical slice: a narrow but complete path through every
-     layer the change touches (data, API, UI, tests), not one layer of the whole change; once
-     merged, it works and can be checked on its own. For each slice show its title, what it
-     delivers end to end and its blockers (the slices that must be merged before it can
-     start). Put any preparatory refactoring first, as a slice of its own. Then write:
-     - a spec for issue #$ARGUMENTS: the problem, the solution, the `### Decisions` with
-       their reasons, what is out of scope, and the slices with their blockers;
+   - **The tests**, in every plan: each behaviour to test and the seam it is tested through,
+     that is, the public interface where the behaviour can be observed (an endpoint, a
+     component, a public function). Use as few seams as possible, as high as possible, and
+     existing ones before new ones: ideally a single one. Name the existing tests that the new
+     ones should follow. For a bug, the first test is the one that reproduces it. A new seam (a
+     test harness, an interface added only to test) is a decision: ask me about it as in step 3
+     before writing the plan.
+   - **One pull request.** The plan holds what to build, the acceptance criteria, the tests,
+     the files to touch, API/data changes if any, how it will be verified (which build and
+     which test suites), and a `### Decisions` section listing each decision settled in step 3
+     with its reason.
+   - **A split.** First list the user stories, numbered, each as "As a <role>, I want
+     <capability>, so that <benefit>": as many as the change really has, no more. Then propose
+     the slices as a numbered list, and iterate on both with me until I approve them. Each
+     slice is a vertical slice: a narrow but complete path through every layer the change
+     touches (data, API, UI, tests), not one layer of the whole change; once merged, it works
+     and can be checked on its own. For each slice show its title, what it delivers end to
+     end, the stories it covers and its blockers (the slices that must be merged before it can
+     start). Every story must be covered by a slice. Put any preparatory refactoring first, as
+     a slice of its own. Then write:
+     - a spec for issue #$ARGUMENTS: the problem and the solution from the user's point of
+       view, the user stories, the `### Decisions` with their reasons (modules, interfaces,
+       schema and API contracts included, without file paths), the testing decisions (the
+       seams and the tests to follow), what is out of scope, and the slices with the stories
+       they cover and their blockers;
      - a plan for each slice, like the one-pull-request plan but self-contained and durable:
-       the implementer of a slice reads only that slice's plan, so repeat in it the decisions
-       it needs, and name files only where a decision fixes them, since the code will have
-       changed by the time the slice starts.
+       the implementer of a slice reads only that slice's plan, so repeat in it the stories it
+       covers and the decisions it needs (the testing decisions included), and name files only
+       where a decision fixes them, since the code will have changed by the time the slice
+       starts.
    - On a re-run, write the whole plan again: the implementer reads only the latest plan, so
      keep the scope and the decisions of the previous one that still hold and change only what
      this run decided.
 6. Show me the plan (or the spec and the plans of the slices) and iterate on it with me until
-   I explicitly approve it.
+   I explicitly approve it. Point out the test seams: they are where the implementer will
+   write its tests.
 7. Only when I confirm:
    - The ready label is the `label-ready` value of the `implement` job in
      `.github/workflows/patufet.yml`, or `ready-to-implement` if it is not set. It starts the
@@ -92,5 +105,5 @@ is split into smaller issues, each with its own plan. Follow these steps:
         the pull request of a slice is merged, I add the label to the slices it unblocked
         (issue #$ARGUMENTS shows them), and I close #$ARGUMENTS after the last one.
 
-<!-- Step 3 adapts the method of the "grilling" skill, and steps 4 and 5 the "to-tickets" and
-     "tdd" skills, by Matt Pocock (https://github.com/mattpocock/skills, MIT). -->
+<!-- Step 3 adapts the method of the "grilling" skill, and steps 4 to 6 the "to-spec",
+     "to-tickets" and "tdd" skills, by Matt Pocock (https://github.com/mattpocock/skills, MIT). -->
