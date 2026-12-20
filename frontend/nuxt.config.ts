@@ -1,5 +1,4 @@
 import { defineNuxtConfig } from 'nuxt/config'
-import eslintPlugin from 'vite-plugin-eslint2'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 
@@ -44,7 +43,7 @@ export default defineNuxtConfig({
   plugins: [
     '~/plugins/pwa.client',
   ],
-  modules: ['@pinia/nuxt', '@vite-pwa/nuxt'],
+  modules: ['@pinia/nuxt', '@vite-pwa/nuxt', '@nuxt/eslint'],
   pwa: {
     registerType: 'autoUpdate',
     devOptions: {
@@ -94,8 +93,5 @@ export default defineNuxtConfig({
     define: {
       'process.env.DEBUG': false,
     },
-    plugins: [
-      eslintPlugin()
-    ]
   }
 })

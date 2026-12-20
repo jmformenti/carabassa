@@ -1,431 +1,433 @@
 <template>
-  <v-container v-if="item">
-    <v-row>
-      <v-col>
-        <div class="d-flex align-center mb-4">
-          <v-btn icon="mdi-arrow-left" variant="text" class="mr-4 back-btn" @click="$router.back()" />
-          <h2 class="text-h4 mr-2">{{ item.filename }}</h2>
-          <ItemActions
-            :item="item"
-            @delete="confirmDeleteItem"
-            @copy-link="copyLink"
-          />
-        </div>
-      </v-col>
-    </v-row>
+  <div>
+    <v-container v-if="item">
+      <v-row>
+        <v-col>
+          <div class="d-flex align-center mb-4">
+            <v-btn icon="mdi-arrow-left" variant="text" class="mr-4 back-btn" @click="$router.back()" />
+            <h2 class="text-h4 mr-2">{{ item.filename }}</h2>
+            <ItemActions
+              :item="item"
+              @delete="confirmDeleteItem"
+              @copy-link="copyLink"
+            />
+          </div>
+        </v-col>
+      </v-row>
 
-    <v-row>
-      <v-col cols="12" md="8">
-        <v-card class="media-container pa-4" flat color="transparent">
-          <video
-            v-if="isVideo"
-            class="media-content"
-            :src="$carabassa.getItemContentURL(item)"
-            controls
-            autoplay
-          />
-          <div
-            v-else
-            class="media-wrapper"
-            @mousedown="startDrawing"
-            @mousemove="draw"
-            @mouseup="endDrawing"
-            @mouseleave="endDrawing"
-            @touchstart.prevent="startDrawing"
-            @touchmove.prevent="draw"
-            @touchend.prevent="endDrawing"
-            @touchcancel.prevent="endDrawing"
-          >
-            <img
-              ref="mediaImage"
+      <v-row>
+        <v-col cols="12" md="8">
+          <v-card class="media-container pa-4" flat color="transparent">
+            <video
+              v-if="isVideo"
               class="media-content"
               :src="$carabassa.getItemContentURL(item)"
-              @load="onImageLoad"
-              draggable="false"
+              controls
+              autoplay
             />
-            <svg
-              class="drawing-layer"
-              :viewBox="imageNaturalWidth && imageNaturalHeight
-                ? '0 0 ' + imageNaturalWidth + ' ' + imageNaturalHeight
-                : '0 0 100 100'"
-              preserveAspectRatio="none"
-              style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;"
-            >
-              <rect
-                v-if="drawingBox"
-                :x="Math.min(drawingBox.start.x, drawingBox.current.x)"
-                :y="Math.min(drawingBox.start.y, drawingBox.current.y)"
-                :width="Math.abs(drawingBox.start.x - drawingBox.current.x)"
-                :height="Math.abs(drawingBox.start.y - drawingBox.current.y)"
-                fill="rgba(255, 152, 0, 0.2)"
-                stroke="rgba(255, 152, 0, 1)"
-                :stroke-width="bboxStrokeWidth"
-              />
-              <rect
-                v-if="tagForm.boundingBox"
-                :x="tagForm.boundingBox.minX"
-                :y="tagForm.boundingBox.minY"
-                :width="tagForm.boundingBox.width"
-                :height="tagForm.boundingBox.height"
-                fill="none"
-                stroke="rgba(255, 152, 0, 1)"
-                :stroke-width="bboxStrokeWidth"
-                stroke-dasharray="2"
-              />
-              <rect
-                v-for="tag in tagsWithBoundingBox"
-                :key="'existing-' + tag.id"
-                :x="tag.boundingBox.minX"
-                :y="tag.boundingBox.minY"
-                :width="tag.boundingBox.width"
-                :height="tag.boundingBox.height"
-                fill="none"
-                stroke="rgba(33, 150, 243, 0.6)"
-                :stroke-width="bboxStrokeWidth"
-                class="existing-bbox"
-              />
-              <text
-                v-for="tag in tagsWithBoundingBox"
-                :key="'label-' + tag.id"
-                :x="tag.boundingBox.minX + bboxStrokeWidth"
-                :y="tag.boundingBox.minY + bboxFontSize * 1.2"
-                fill="rgba(33, 150, 243, 1)"
-                :font-size="bboxFontSize"
-                style="pointer-events: none; text-shadow: 0 0 2px white; font-weight: bold;"
-              >
-                {{ tag.value ? formatDisplayValue(tag.value) : getTagDisplayName(tag.name) }}
-              </text>
-            </svg>
-          </div>
-        </v-card>
-      </v-col>
-
-      <v-col cols="12" md="4">
-        <v-card class="mb-4" flat color="grey-lighten-4">
-          <v-card-title class="section-header">Information</v-card-title>
-          <v-list lines="one" bg-color="transparent" density="compact" class="info-list pt-0 pb-2">
-            <v-list-item class="py-0">
-              <template #prepend>
-                <v-tooltip text="Archive Date" location="top">
-                  <template #activator="{ props }">
-                    <v-icon v-bind="props" icon="mdi-calendar" class="mr-3" />
-                  </template>
-                </v-tooltip>
-              </template>
-              <div class="text-body-2">{{ formattedArchiveDate }}</div>
-            </v-list-item>
-            <v-list-item class="py-0">
-              <template #prepend>
-                <v-tooltip text="Upload Date" location="top">
-                  <template #activator="{ props }">
-                    <v-icon v-bind="props" icon="mdi-upload" class="mr-3" />
-                  </template>
-                </v-tooltip>
-              </template>
-              <div class="text-body-2">{{ formattedCreationDate }}</div>
-            </v-list-item>
-            <v-list-item class="py-0">
-              <template #prepend>
-                <v-tooltip text="Type" location="top">
-                  <template #activator="{ props }">
-                    <v-icon v-bind="props" icon="mdi-file" class="mr-3" />
-                  </template>
-                </v-tooltip>
-              </template>
-              <div class="text-body-2">{{ item.type }}</div>
-            </v-list-item>
-            <v-list-item class="py-0">
-              <template #prepend>
-                <v-tooltip text="Format" location="top">
-                  <template #activator="{ props }">
-                    <v-icon v-bind="props" icon="mdi-information-outline" class="mr-3" />
-                  </template>
-                </v-tooltip>
-              </template>
-              <div class="text-body-2">{{ item.format }}</div>
-            </v-list-item>
-            <v-list-item class="py-0">
-              <template #prepend>
-                <v-tooltip text="Size" location="top">
-                  <template #activator="{ props }">
-                    <v-icon v-bind="props" icon="mdi-harddisk" class="mr-3" />
-                  </template>
-                </v-tooltip>
-              </template>
-              <div class="text-body-2">{{ formattedSize }}</div>
-            </v-list-item>
-          </v-list>
-        </v-card>
-
-        <v-card flat color="grey-lighten-4">
-          <v-card-title class="d-flex align-center section-header">
-            Tags
-            <v-spacer />
-            <v-checkbox
-              v-model="showAllTags"
-              density="compact"
-              hide-details
-              label="Show all"
-              color="grey"
-              class="mr-2 show-all-toggle"
-            />
-            <v-tooltip text="Add Tag" location="top">
-              <template #activator="{ props }">
-                <v-btn
-                  v-bind="props"
-                  icon="mdi-plus"
-                  color="orange-darken-2"
-                  variant="text"
-                  size="small"
-                  @click="addTagDialog = true"
-                />
-              </template>
-            </v-tooltip>
-          </v-card-title>
-          <v-card-text>
-            <div v-if="filteredTags.length > 0" class="d-flex flex-wrap gap-2 mt-2">
-              <v-chip
-                v-for="tag in filteredTags"
-                :key="tag.id"
-                color="primary"
-                variant="flat"
-                size="small"
-                class="mr-2 mb-2"
-              >
-                {{ getTagDisplayName(tag.name) }}: {{ formatDisplayValue(tag.value) }}
-                <v-tooltip text="Filter by tag" location="top">
-                  <template #activator="{ props }">
-                    <v-icon
-                      v-bind="props"
-                      end
-                      icon="mdi-magnify"
-                      size="x-small"
-                      class="ml-2 cursor-pointer"
-                      @click.stop="filterByTag(tag)"
-                    />
-                  </template>
-                </v-tooltip>
-                <v-icon
-                  end
-                  icon="mdi-close"
-                  size="x-small"
-                  class="ml-2 cursor-pointer"
-                  @click.stop="confirmDeleteTag(tag)"
-                />
-              </v-chip>
-            </div>
-            <div v-else class="text-body-2 text-medium-emphasis mt-2">
-              No tags for this item.
-            </div>
-          </v-card-text>
-        </v-card>
-      </v-col>
-    </v-row>
-  </v-container>
-
-  <div v-else-if="error" class="d-flex justify-center align-center fill-height" style="min-height: 50vh;">
-    <v-alert type="error" variant="tonal">
-      {{ error }}
-    </v-alert>
-  </div>
-
-  <div v-else class="d-flex justify-center align-center fill-height" style="min-height: 50vh;">
-    <v-progress-circular indeterminate color="primary" size="64" />
-  </div>
-
-  <v-dialog v-model="addTagDialog" max-width="500px">
-    <v-card>
-      <v-card-title>
-        <span class="text-h5">Add Tag</span>
-      </v-card-title>
-      <v-card-text>
-        <v-form ref="form" v-model="valid">
-          <v-combobox
-            v-model="tagForm.nameSelection"
-            :items="tagInfoOptions"
-            item-title="title"
-            item-value="value"
-            :return-object="true"
-            label="Name"
-            :rules="[rules.required]"
-            required
-            variant="underlined"
-            hint="You can type a new name to create a custom tag."
-            persistent-hint
-            @update:model-value="onTagNameChange"
-          >
-            <template #item="{ props, item }">
-              <v-list-item v-bind="props" :title="undefined" :subtitle="undefined">
-                <v-list-item-title>{{ item.title }}</v-list-item-title>
-                <v-list-item-subtitle
-                  v-if="item.raw?.description"
-                  class="text-caption"
-                >
-                  {{ item.raw.description }}
-                </v-list-item-subtitle>
-              </v-list-item>
-            </template>
-          </v-combobox>
-          <v-select
-            v-model="tagForm.type"
-            :items="tagTypes"
-            label="Type"
-            variant="underlined"
-            required
-            :disabled="!!fixedTagType"
-          />
-
-          <div v-if="tagForm.type === 'BOOLEAN'">
-            <v-switch
-              v-model="tagForm.value"
-              color="primary"
-              inset
-              hide-details
-            />
-          </div>
-
-          <div v-else-if="tagForm.type === 'DATE'">
-            <v-menu
-              v-model="dateMenu"
-              :close-on-content-click="false"
-              transition="scale-transition"
-              offset-y
-              min-width="auto"
-            >
-              <template #activator="{ props }">
-                <v-text-field
-                  v-model="tagForm.value"
-                  label="Value"
-                  prepend-icon="mdi-calendar"
-                  readonly
-                  v-bind="props"
-                  variant="underlined"
-                  :rules="[rules.required]"
-                />
-              </template>
-              <v-date-picker
-                v-model="datePickerValue"
-                color="primary"
-                @update:model-value="onDateSelected"
-              />
-            </v-menu>
-          </div>
-
-          <div v-else>
-            <v-combobox
-              v-if="shouldAutocompleteValue"
-              v-model="tagForm.value"
-              :items="tagValueOptions"
-              label="Value"
-              :rules="[rules.required, ...(tagForm.type === 'NUMBER' ? [rules.numeric] : [])]"
-              required
-              variant="underlined"
-              clearable
-              :loading="tagValueLoading"
-              hint="Pick an existing value or type a new one."
-              persistent-hint
-            />
-            <v-text-field
+            <div
               v-else
-              v-model="tagForm.value"
-              label="Value"
-              :rules="[rules.required, ...(tagForm.type === 'NUMBER' ? [rules.numeric] : [])]"
+              class="media-wrapper"
+              @mousedown="startDrawing"
+              @mousemove="draw"
+              @mouseup="endDrawing"
+              @mouseleave="endDrawing"
+              @touchstart.prevent="startDrawing"
+              @touchmove.prevent="draw"
+              @touchend.prevent="endDrawing"
+              @touchcancel.prevent="endDrawing"
+            >
+              <img
+                ref="mediaImage"
+                class="media-content"
+                :src="$carabassa.getItemContentURL(item)"
+                draggable="false"
+                @load="onImageLoad"
+              >
+              <svg
+                class="drawing-layer"
+                :viewBox="imageNaturalWidth && imageNaturalHeight
+                  ? '0 0 ' + imageNaturalWidth + ' ' + imageNaturalHeight
+                  : '0 0 100 100'"
+                preserveAspectRatio="none"
+                style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;"
+              >
+                <rect
+                  v-if="drawingBox"
+                  :x="Math.min(drawingBox.start.x, drawingBox.current.x)"
+                  :y="Math.min(drawingBox.start.y, drawingBox.current.y)"
+                  :width="Math.abs(drawingBox.start.x - drawingBox.current.x)"
+                  :height="Math.abs(drawingBox.start.y - drawingBox.current.y)"
+                  fill="rgba(255, 152, 0, 0.2)"
+                  stroke="rgba(255, 152, 0, 1)"
+                  :stroke-width="bboxStrokeWidth"
+                />
+                <rect
+                  v-if="tagForm.boundingBox"
+                  :x="tagForm.boundingBox.minX"
+                  :y="tagForm.boundingBox.minY"
+                  :width="tagForm.boundingBox.width"
+                  :height="tagForm.boundingBox.height"
+                  fill="none"
+                  stroke="rgba(255, 152, 0, 1)"
+                  :stroke-width="bboxStrokeWidth"
+                  stroke-dasharray="2"
+                />
+                <rect
+                  v-for="tag in tagsWithBoundingBox"
+                  :key="'existing-' + tag.id"
+                  :x="tag.boundingBox.minX"
+                  :y="tag.boundingBox.minY"
+                  :width="tag.boundingBox.width"
+                  :height="tag.boundingBox.height"
+                  fill="none"
+                  stroke="rgba(33, 150, 243, 0.6)"
+                  :stroke-width="bboxStrokeWidth"
+                  class="existing-bbox"
+                />
+                <text
+                  v-for="tag in tagsWithBoundingBox"
+                  :key="'label-' + tag.id"
+                  :x="tag.boundingBox.minX + bboxStrokeWidth"
+                  :y="tag.boundingBox.minY + bboxFontSize * 1.2"
+                  fill="rgba(33, 150, 243, 1)"
+                  :font-size="bboxFontSize"
+                  style="pointer-events: none; text-shadow: 0 0 2px white; font-weight: bold;"
+                >
+                  {{ tag.value ? formatDisplayValue(tag.value) : getTagDisplayName(tag.name) }}
+                </text>
+              </svg>
+            </div>
+          </v-card>
+        </v-col>
+
+        <v-col cols="12" md="4">
+          <v-card class="mb-4" flat color="grey-lighten-4">
+            <v-card-title class="section-header">Information</v-card-title>
+            <v-list lines="one" bg-color="transparent" density="compact" class="info-list pt-0 pb-2">
+              <v-list-item class="py-0">
+                <template #prepend>
+                  <v-tooltip text="Archive Date" location="top">
+                    <template #activator="{ props }">
+                      <v-icon v-bind="props" icon="mdi-calendar" class="mr-3" />
+                    </template>
+                  </v-tooltip>
+                </template>
+                <div class="text-body-2">{{ formattedArchiveDate }}</div>
+              </v-list-item>
+              <v-list-item class="py-0">
+                <template #prepend>
+                  <v-tooltip text="Upload Date" location="top">
+                    <template #activator="{ props }">
+                      <v-icon v-bind="props" icon="mdi-upload" class="mr-3" />
+                    </template>
+                  </v-tooltip>
+                </template>
+                <div class="text-body-2">{{ formattedCreationDate }}</div>
+              </v-list-item>
+              <v-list-item class="py-0">
+                <template #prepend>
+                  <v-tooltip text="Type" location="top">
+                    <template #activator="{ props }">
+                      <v-icon v-bind="props" icon="mdi-file" class="mr-3" />
+                    </template>
+                  </v-tooltip>
+                </template>
+                <div class="text-body-2">{{ item.type }}</div>
+              </v-list-item>
+              <v-list-item class="py-0">
+                <template #prepend>
+                  <v-tooltip text="Format" location="top">
+                    <template #activator="{ props }">
+                      <v-icon v-bind="props" icon="mdi-information-outline" class="mr-3" />
+                    </template>
+                  </v-tooltip>
+                </template>
+                <div class="text-body-2">{{ item.format }}</div>
+              </v-list-item>
+              <v-list-item class="py-0">
+                <template #prepend>
+                  <v-tooltip text="Size" location="top">
+                    <template #activator="{ props }">
+                      <v-icon v-bind="props" icon="mdi-harddisk" class="mr-3" />
+                    </template>
+                  </v-tooltip>
+                </template>
+                <div class="text-body-2">{{ formattedSize }}</div>
+              </v-list-item>
+            </v-list>
+          </v-card>
+
+          <v-card flat color="grey-lighten-4">
+            <v-card-title class="d-flex align-center section-header">
+              Tags
+              <v-spacer />
+              <v-checkbox
+                v-model="showAllTags"
+                density="compact"
+                hide-details
+                label="Show all"
+                color="grey"
+                class="mr-2 show-all-toggle"
+              />
+              <v-tooltip text="Add Tag" location="top">
+                <template #activator="{ props }">
+                  <v-btn
+                    v-bind="props"
+                    icon="mdi-plus"
+                    color="orange-darken-2"
+                    variant="text"
+                    size="small"
+                    @click="addTagDialog = true"
+                  />
+                </template>
+              </v-tooltip>
+            </v-card-title>
+            <v-card-text>
+              <div v-if="filteredTags.length > 0" class="d-flex flex-wrap gap-2 mt-2">
+                <v-chip
+                  v-for="tag in filteredTags"
+                  :key="tag.id"
+                  color="primary"
+                  variant="flat"
+                  size="small"
+                  class="mr-2 mb-2"
+                >
+                  {{ getTagDisplayName(tag.name) }}: {{ formatDisplayValue(tag.value) }}
+                  <v-tooltip text="Filter by tag" location="top">
+                    <template #activator="{ props }">
+                      <v-icon
+                        v-bind="props"
+                        end
+                        icon="mdi-magnify"
+                        size="x-small"
+                        class="ml-2 cursor-pointer"
+                        @click.stop="filterByTag(tag)"
+                      />
+                    </template>
+                  </v-tooltip>
+                  <v-icon
+                    end
+                    icon="mdi-close"
+                    size="x-small"
+                    class="ml-2 cursor-pointer"
+                    @click.stop="confirmDeleteTag(tag)"
+                  />
+                </v-chip>
+              </div>
+              <div v-else class="text-body-2 text-medium-emphasis mt-2">
+                No tags for this item.
+              </div>
+            </v-card-text>
+          </v-card>
+        </v-col>
+      </v-row>
+    </v-container>
+
+    <div v-else-if="error" class="d-flex justify-center align-center fill-height" style="min-height: 50vh;">
+      <v-alert type="error" variant="tonal">
+        {{ error }}
+      </v-alert>
+    </div>
+
+    <div v-else class="d-flex justify-center align-center fill-height" style="min-height: 50vh;">
+      <v-progress-circular indeterminate color="primary" size="64" />
+    </div>
+
+    <v-dialog v-model="addTagDialog" max-width="500px">
+      <v-card>
+        <v-card-title>
+          <span class="text-h5">Add Tag</span>
+        </v-card-title>
+        <v-card-text>
+          <v-form ref="form" v-model="valid">
+            <v-combobox
+              v-model="tagForm.nameSelection"
+              :items="tagInfoOptions"
+              item-title="title"
+              item-value="value"
+              :return-object="true"
+              label="Name"
+              :rules="[rules.required]"
               required
               variant="underlined"
+              hint="You can type a new name to create a custom tag."
+              persistent-hint
+              @update:model-value="onTagNameChange"
+            >
+              <template #item="{ props, item: tagOption }">
+                <v-list-item v-bind="props" :title="undefined" :subtitle="undefined">
+                  <v-list-item-title>{{ tagOption.title }}</v-list-item-title>
+                  <v-list-item-subtitle
+                    v-if="tagOption.raw?.description"
+                    class="text-caption"
+                  >
+                    {{ tagOption.raw.description }}
+                  </v-list-item-subtitle>
+                </v-list-item>
+              </template>
+            </v-combobox>
+            <v-select
+              v-model="tagForm.type"
+              :items="tagTypes"
+              label="Type"
+              variant="underlined"
+              required
+              :disabled="!!fixedTagType"
             />
-          </div>
 
-          <div v-if="!isVideo" class="mt-4">
-            <div class="text-caption text-medium-emphasis d-flex align-center">
-              Bounding Box
-              <v-spacer />
-              <v-btn
-                v-if="tagForm.boundingBox"
-                icon="mdi-delete"
-                size="x-small"
-                variant="text"
-                color="error"
-                @click="tagForm.boundingBox = null"
+            <div v-if="tagForm.type === 'BOOLEAN'">
+              <v-switch
+                v-model="tagForm.value"
+                color="primary"
+                inset
+                hide-details
               />
             </div>
-            <div v-if="tagForm.boundingBox" class="text-body-2 border pa-2 rounded bg-grey-lighten-4">
-              <template v-if="boundingBoxDisplay">
-                X: {{ boundingBoxDisplay.minX }},
-                Y: {{ boundingBoxDisplay.minY }},
-                W: {{ boundingBoxDisplay.width }},
-                H: {{ boundingBoxDisplay.height }}
-              </template>
-              <template v-else>
-                Loading...
-              </template>
+
+            <div v-else-if="tagForm.type === 'DATE'">
+              <v-menu
+                v-model="dateMenu"
+                :close-on-content-click="false"
+                transition="scale-transition"
+                offset-y
+                min-width="auto"
+              >
+                <template #activator="{ props }">
+                  <v-text-field
+                    v-model="tagForm.value"
+                    label="Value"
+                    prepend-icon="mdi-calendar"
+                    readonly
+                    v-bind="props"
+                    variant="underlined"
+                    :rules="[rules.required]"
+                  />
+                </template>
+                <v-date-picker
+                  v-model="datePickerValue"
+                  color="primary"
+                  @update:model-value="onDateSelected"
+                />
+              </v-menu>
             </div>
-            <div v-else class="text-caption italic font-italic">
-              Draw on the image to select a region (optional)
+
+            <div v-else>
+              <v-combobox
+                v-if="shouldAutocompleteValue"
+                v-model="tagForm.value"
+                :items="tagValueOptions"
+                label="Value"
+                :rules="[rules.required, ...(tagForm.type === 'NUMBER' ? [rules.numeric] : [])]"
+                required
+                variant="underlined"
+                clearable
+                :loading="tagValueLoading"
+                hint="Pick an existing value or type a new one."
+                persistent-hint
+              />
+              <v-text-field
+                v-else
+                v-model="tagForm.value"
+                label="Value"
+                :rules="[rules.required, ...(tagForm.type === 'NUMBER' ? [rules.numeric] : [])]"
+                required
+                variant="underlined"
+              />
             </div>
-          </div>
-        </v-form>
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn color="primary" variant="text" @click="closeAddTagDialog">Cancel</v-btn>
-        <v-btn color="primary" variant="text" :loading="savingTag" @click="submitTag">Save</v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
 
-  <v-dialog v-model="deleteTagDialog" max-width="400px">
-    <v-card>
-      <v-card-title class="text-h5">Delete Tag</v-card-title>
-      <v-card-text>
-        Are you sure you want to delete the tag <strong>{{ getTagDisplayName(tagToDelete?.name) }}</strong>?
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn color="orange-darken-2" variant="text" @click="deleteTagDialog = false">Cancel</v-btn>
-        <v-btn color="orange-darken-2" variant="text" :loading="deletingTag" @click="deleteTag">Delete</v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+            <div v-if="!isVideo" class="mt-4">
+              <div class="text-caption text-medium-emphasis d-flex align-center">
+                Bounding Box
+                <v-spacer />
+                <v-btn
+                  v-if="tagForm.boundingBox"
+                  icon="mdi-delete"
+                  size="x-small"
+                  variant="text"
+                  color="error"
+                  @click="tagForm.boundingBox = null"
+                />
+              </div>
+              <div v-if="tagForm.boundingBox" class="text-body-2 border pa-2 rounded bg-grey-lighten-4">
+                <template v-if="boundingBoxDisplay">
+                  X: {{ boundingBoxDisplay.minX }},
+                  Y: {{ boundingBoxDisplay.minY }},
+                  W: {{ boundingBoxDisplay.width }},
+                  H: {{ boundingBoxDisplay.height }}
+                </template>
+                <template v-else>
+                  Loading...
+                </template>
+              </div>
+              <div v-else class="text-caption italic font-italic">
+                Draw on the image to select a region (optional)
+              </div>
+            </div>
+          </v-form>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn color="primary" variant="text" @click="closeAddTagDialog">Cancel</v-btn>
+          <v-btn color="primary" variant="text" :loading="savingTag" @click="submitTag">Save</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
-  <v-snackbar
-    v-model="snackbar"
-    :timeout="2000"
-    color="primary"
-    location="top"
-  >
-    Link copied to clipboard
-  </v-snackbar>
+    <v-dialog v-model="deleteTagDialog" max-width="400px">
+      <v-card>
+        <v-card-title class="text-h5">Delete Tag</v-card-title>
+        <v-card-text>
+          Are you sure you want to delete the tag <strong>{{ getTagDisplayName(tagToDelete?.name) }}</strong>?
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn color="orange-darken-2" variant="text" @click="deleteTagDialog = false">Cancel</v-btn>
+          <v-btn color="orange-darken-2" variant="text" :loading="deletingTag" @click="deleteTag">Delete</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
-  <v-dialog
-    v-model="deleteItemDialog"
-    max-width="400"
-  >
-    <v-card>
-      <v-card-title>Delete item</v-card-title>
-      <v-card-text>Are you sure you want to delete this item?</v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn
-          color="orange-darken-2"
-          @click="deleteItemDialog = false"
-        >
-          Cancel
-        </v-btn>
-        <v-btn
-          color="orange-darken-2"
-          :loading="deletingItem"
-          @click="deleteItem"
-        >
-          Delete
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+    <v-snackbar
+      v-model="snackbar"
+      :timeout="2000"
+      color="primary"
+      location="top"
+    >
+      Link copied to clipboard
+    </v-snackbar>
+
+    <v-dialog
+      v-model="deleteItemDialog"
+      max-width="400"
+    >
+      <v-card>
+        <v-card-title>Delete item</v-card-title>
+        <v-card-text>Are you sure you want to delete this item?</v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn
+            color="orange-darken-2"
+            @click="deleteItemDialog = false"
+          >
+            Cancel
+          </v-btn>
+          <v-btn
+            color="orange-darken-2"
+            :loading="deletingItem"
+            @click="deleteItem"
+          >
+            Delete
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+  </div>
 </template>
 
 <script>
 import ItemActions from '~/components/ItemActions.vue'
-import { isVideo, formatSize, formatDate, parseTagValue } from '~/utils/itemUtils'
+import { isVideo, formatSize, parseTagValue } from '~/utils/itemUtils'
 
 export default {
   components: {

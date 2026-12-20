@@ -47,9 +47,9 @@
 
           <div class="actions-overlay">
             <v-tooltip text="Expand" location="top">
-              <template #activator="{ props }">
+              <template #activator="{ props: tooltipProps }">
                 <v-btn
-                  v-bind="props"
+                  v-bind="tooltipProps"
                   icon="mdi-arrow-expand"
                   density="compact"
                   variant="text"
@@ -59,9 +59,9 @@
               </template>
             </v-tooltip>
             <v-tooltip text="View detail" location="top">
-              <template #activator="{ props }">
+              <template #activator="{ props: tooltipProps }">
                 <v-btn
-                  v-bind="props"
+                  v-bind="tooltipProps"
                   icon="mdi-magnify"
                   density="compact"
                   variant="text"
@@ -71,9 +71,9 @@
               </template>
             </v-tooltip>
             <v-tooltip text="Download" location="top">
-              <template #activator="{ props }">
+              <template #activator="{ props: tooltipProps }">
                 <v-btn
-                  v-bind="props"
+                  v-bind="tooltipProps"
                   icon="mdi-download"
                   density="compact"
                   variant="text"
@@ -85,9 +85,9 @@
               </template>
             </v-tooltip>
             <v-tooltip text="Copy link" location="top">
-              <template #activator="{ props }">
+              <template #activator="{ props: tooltipProps }">
                 <v-btn
-                  v-bind="props"
+                  v-bind="tooltipProps"
                   icon="mdi-link"
                   density="compact"
                   variant="text"
@@ -97,9 +97,9 @@
               </template>
             </v-tooltip>
             <v-tooltip text="Delete" location="top">
-              <template #activator="{ props }">
+              <template #activator="{ props: tooltipProps }">
                 <v-btn
-                  v-bind="props"
+                  v-bind="tooltipProps"
                   icon="mdi-delete"
                   density="compact"
                   variant="text"

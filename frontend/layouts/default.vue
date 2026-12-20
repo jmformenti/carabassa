@@ -180,22 +180,6 @@ export default {
     }
   },
 
-  mounted () {
-    this.updatePwaDebugVisibility()
-    if (this.$route.path === '/login' || !this.authStore.isAuthenticated) return
-    this.$carabassa.getDatasets()
-      .then(async data => {
-        this.datasets = data
-        await this.initDataset()
-        this.datasetStore.datasetsLoaded = true
-      })
-    this.scheduleSessionWarning()
-  },
-
-  beforeUnmount () {
-    this.clearSessionTimers()
-  },
-
   computed: {
     showDatasetSelector () {
       return this.datasets.length > 0 &&
@@ -237,6 +221,22 @@ export default {
         }
       }
     }
+  },
+
+  mounted () {
+    this.updatePwaDebugVisibility()
+    if (this.$route.path === '/login' || !this.authStore.isAuthenticated) return
+    this.$carabassa.getDatasets()
+      .then(async data => {
+        this.datasets = data
+        await this.initDataset()
+        this.datasetStore.datasetsLoaded = true
+      })
+    this.scheduleSessionWarning()
+  },
+
+  beforeUnmount () {
+    this.clearSessionTimers()
   },
 
   methods: {
@@ -306,7 +306,7 @@ export default {
         const data = JSON.parse(json)
         if (!data.exp) return null
         return data.exp * 1000
-      } catch (e) {
+      } catch {
         return null
       }
     },
@@ -354,7 +354,7 @@ export default {
         this.authStore.setSession(data)
         this.sessionDialog = false
         this.scheduleSessionWarning()
-      } catch (e) {
+      } catch {
         this.handleLogout()
       } finally {
         this.refreshingSession = false

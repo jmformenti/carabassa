@@ -104,14 +104,14 @@
             accept="image/*,video/*"
             style="display:none"
             @change="onFilesSelected"
-          />
+          >
           <input
             ref="dirInput"
             type="file"
             webkitdirectory
             style="display:none"
             @change="onFilesSelected"
-          />
+          >
 
           <div v-if="pendingFiles.length > 0" class="mt-4 text-body-2 text-medium-emphasis">
             <v-icon size="small">mdi-file-multiple</v-icon>
@@ -317,7 +317,7 @@ const resumeNow = async () => {
     if (!resumed) {
       await openDirectory()
     }
-  } catch (err) {
+  } catch {
     await openDirectory()
   } finally {
     isResuming.value = false

@@ -154,10 +154,10 @@ export class CarabassaService {
     } catch (err) {
       if (err?.response?.status === 404) return false
       if (err?.data?.message) {
-        throw new Error(err.data.message)
+        throw new Error(err.data.message, { cause: err })
       }
       if (err?.response?.status) {
-        throw new Error(`Error ${err.response.status}`)
+        throw new Error(`Error ${err.response.status}`, { cause: err })
       }
       throw err
     }
@@ -198,10 +198,10 @@ export class CarabassaService {
       )
     } catch (err) {
       if (err?.data?.message) {
-        throw new Error(err.data.message)
+        throw new Error(err.data.message, { cause: err })
       }
       if (err?.response?.status) {
-        throw new Error(`Delete failed: ${err.response.status}`)
+        throw new Error(`Delete failed: ${err.response.status}`, { cause: err })
       }
       throw err
     }
@@ -215,10 +215,10 @@ export class CarabassaService {
       )
     } catch (err) {
       if (err?.data?.message) {
-        throw new Error(err.data.message)
+        throw new Error(err.data.message, { cause: err })
       }
       if (err?.response?.status) {
-        throw new Error(`Delete tag failed: ${err.response.status}`)
+        throw new Error(`Delete tag failed: ${err.response.status}`, { cause: err })
       }
       throw err
     }
@@ -239,10 +239,10 @@ export class CarabassaService {
         throw duplicate
       }
       if (err?.data?.message) {
-        throw new Error(err.data.message)
+        throw new Error(err.data.message, { cause: err })
       }
       if (err?.response?.status) {
-        throw new Error(`Error ${err.response.status}`)
+        throw new Error(`Error ${err.response.status}`, { cause: err })
       }
       throw err
     }
