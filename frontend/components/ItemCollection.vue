@@ -217,8 +217,13 @@ const effectiveSearch = computed(() => {
   return route.query.search || ''
 })
 
-const initialState = (String(datasetStore.listState.datasetName ?? '') === String(route.params.name ?? '') && !!(datasetStore.listState.isFavorites) === !!props.favorites)
-  ? datasetStore.listState
+const storedState = datasetStore.listState
+const isSameList = String(storedState.datasetName ?? '') === String(route.params.name ?? '') &&
+  !!storedState.isFavorites === !!props.favorites &&
+  (props.favorites || String(storedState.searchString ?? '') === String(effectiveSearch.value ?? ''))
+
+const initialState = isSameList
+  ? storedState
   : {
     datasetName: route.params.name,
     isFavorites: !!props.favorites,
