@@ -53,8 +53,13 @@ leave none open, in a plan small enough for one pull request. Follow these steps
    - The existing tests that the new ones should follow.
    - For a bug, the first test is the one that reproduces it.
 6. Show me the plan and iterate on it with me until I explicitly approve it. Point out the
-   test seams: they are where the implementer will write its tests.
-7. Only when I confirm:
+   test seams: they are where the implementer will write its tests. An approval of the plan
+   (such as "ok" or "Start the plan") approves its content, not its publication: then end your
+   reply with one question, in a paragraph of its own, that names both actions and the issue,
+   such as "Shall I post this plan on issue #$ARGUMENTS and add the `<ready label>` label,
+   which starts the automatic implementation?". Skip the question only when my own message
+   already asks for both, in words like "post the plan and add the label".
+7. Only when I answer yes to that question, or ask for both actions myself:
    - Post the plan as an issue comment with `gh issue comment $ARGUMENTS --body-file <file>`.
      The comment must start with the line `<!-- patufet:plan -->` followed by a heading (e.g.
      `## Implementation plan`), and contain only the plan.
