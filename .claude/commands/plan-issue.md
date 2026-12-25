@@ -15,10 +15,12 @@ leave none open, in a plan small enough for one pull request. Follow these steps
      what this run must resolve. Start from them, do not reopen what the plan decided, and in
      step 5 write the whole plan again: the implementer reads only the latest one. A marked
      comment from anyone else is not a plan.
-   - **A slice of a split issue** (`gh issue view $ARGUMENTS --json parent`): read the
+   - **A slice of a split issue** (`gh issue view $ARGUMENTS --json parent`, or a body that
+     starts with `Part of #<parent>`): read the
      parent's latest comment containing `<!-- patufet:spec -->` written by an owner, member
      or collaborator, and keep the plan within the slice.
-   - **An issue already split** (`gh issue view $ARGUMENTS --json subIssues`): do not plan it
+   - **An issue already split** (`gh issue view $ARGUMENTS --json subIssues`, or a comment
+     containing `<!-- patufet:spec -->` by an owner, member or collaborator): do not plan it
      again. Show me its slices and their state, and stop unless I ask for a change.
 2. Explore the relevant code to understand how the requested change fits (follow the
    repository conventions: CLAUDE.md, CONTRIBUTING, README).
