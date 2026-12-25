@@ -1,0 +1,62 @@
+import { describe, it, expect } from 'vitest'
+import { isVideo, formatSize, parseTagValue, formatDate } from '~/utils/itemUtils'
+
+describe('itemUtils', () => {
+  describe('isVideo', () => {
+    it('is true for a video, whatever the case', () => {
+      expect(isVideo({ type: 'video' })).toBeTruthy()
+      expect(isVideo({ type: 'VIDEO' })).toBeTruthy()
+      expect(isVideo({ type: 'Video' })).toBeTruthy()
+    })
+
+    it('is false for an image or no item', () => {
+      expect(isVideo({ type: 'IMAGE' })).toBeFalsy()
+      expect(isVideo(null)).toBeFalsy()
+      expect(isVideo(undefined)).toBeFalsy()
+    })
+  })
+
+  describe('formatSize', () => {
+    it('shows bytes, kilobytes and megabytes', () => {
+      expect(formatSize(0)).toBe('0 Bytes')
+      expect(formatSize(1024)).toBe('1 KB')
+      expect(formatSize(1536)).toBe('1.5 KB')
+      expect(formatSize(1048576)).toBe('1 MB')
+    })
+  })
+
+  describe('parseTagValue', () => {
+    it('is empty for null and undefined', () => {
+      expect(parseTagValue(null)).toBe('')
+      expect(parseTagValue(undefined)).toBe('')
+    })
+
+    it('shows text, booleans and small numbers as text', () => {
+      expect(parseTagValue('beach')).toBe('beach')
+      expect(parseTagValue(true)).toBe('true')
+      expect(parseTagValue(false)).toBe('false')
+      expect(parseTagValue(42)).toBe('42')
+    })
+
+    it('shows a date at midnight UTC as YYYY-MM-DD, given as text', () => {
+      expect(parseTagValue('2019-07-07T00:00:00Z')).toBe('2019-07-07')
+      expect(parseTagValue('2019-07-07')).toBe('2019-07-07')
+    })
+
+    it('shows a date at midnight UTC as YYYY-MM-DD, given as a number', () => {
+      // 2019-07-07T00:00:00Z in epoch milliseconds
+      expect(parseTagValue(1562457600000)).toBe('2019-07-07')
+    })
+  })
+
+  describe('formatDate', () => {
+    it('is empty without a date', () => {
+      expect(formatDate(null)).toBe('')
+      expect(formatDate('')).toBe('')
+    })
+
+    it('contains the year', () => {
+      expect(formatDate('2019-07-07T12:00:00Z')).toContain('2019')
+    })
+  })
+})
