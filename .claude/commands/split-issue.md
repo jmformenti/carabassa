@@ -11,6 +11,9 @@ If `/plan-issue` sent you here, the issue is read, the code explored and the dec
 settled: start at step 1, and wherever these steps say #$ARGUMENTS, use that issue. Otherwise,
 first follow steps 1 to 3 of `.claude/commands/plan-issue.md` for issue #$ARGUMENTS.
 
+If issue #$ARGUMENTS is already being implemented (it has the ready or the in-progress label, or
+an open pull request), tell me and stop: its slices would repeat the same work.
+
 1. List the user stories, numbered, each as "As a <role>, I want <capability>, so that
    <benefit>": as many as the change really has, no more.
 2. Propose the slices as a numbered list. Each slice is a vertical slice: a narrow but complete
