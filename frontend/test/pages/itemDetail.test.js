@@ -81,6 +81,7 @@ describe('Item detail page', () => {
   }
 
   const notification = () => document.querySelector('#awn-toast-container')?.textContent ?? ''
+  const toastIcon = (type) => document.querySelector(`#awn-toast-container .awn-toast-${type} .awn-toast-icon i`)
 
   beforeEach(() => {
     carabassa = useNuxtApp().$carabassa
@@ -215,6 +216,8 @@ describe('Item detail page', () => {
       dialogButton('Save').click()
 
       await vi.waitFor(() => expect(notification()).toContain('Failed to add tag: Tag already exists'))
+      expect(toastIcon('alert').classList).toContain('mdi')
+      expect(toastIcon('alert').classList).toContain('mdi-alert')
     })
   })
 

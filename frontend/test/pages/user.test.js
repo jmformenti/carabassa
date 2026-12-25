@@ -34,6 +34,7 @@ describe('Profile page', () => {
   }
 
   const toasts = () => document.querySelector('#awn-toast-container')?.textContent ?? ''
+  const toastIcon = (type) => document.querySelector(`#awn-toast-container .awn-toast-${type} .awn-toast-icon i`)
   const storedSession = () => JSON.parse(localStorage.getItem('carabassa_auth'))
 
   const openPasswordDialog = async () => {
@@ -154,6 +155,9 @@ describe('Profile page', () => {
       await vi.waitFor(() => expect(activeDialog()).toBeNull())
       expect(changeMyPassword).toHaveBeenCalledTimes(1)
       expect(changeMyPassword).toHaveBeenCalledWith('secret')
+      await vi.waitFor(() => expect(toastIcon('success')).not.toBeNull())
+      expect(toastIcon('success').classList).toContain('mdi')
+      expect(toastIcon('success').classList).toContain('mdi-check-circle')
     })
 
     it('shows the reason when the change fails', async () => {
@@ -166,6 +170,8 @@ describe('Profile page', () => {
       dialogButton('Update').click()
 
       await vi.waitFor(() => expect(toasts()).toContain('Password too weak'))
+      expect(toastIcon('alert').classList).toContain('mdi')
+      expect(toastIcon('alert').classList).toContain('mdi-alert')
     })
   })
 

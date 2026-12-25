@@ -38,6 +38,7 @@ describe('User management page', () => {
   }
 
   const toasts = () => document.querySelector('#awn-toast-container')?.textContent ?? ''
+  const toastIcon = (type) => document.querySelector(`#awn-toast-container .awn-toast-${type} .awn-toast-icon i`)
 
   const waitForUsers = async (...usernames) => {
     await vi.waitFor(() => expect(rows().map(tr => tr.findAll('td')[1]?.text())).toEqual(usernames))
@@ -100,6 +101,9 @@ describe('User management page', () => {
     expect(updateUser).not.toHaveBeenCalled()
     expect(getUsers).toHaveBeenCalledTimes(2)
     await vi.waitFor(() => expect(activeDialog()).toBeNull())
+    await vi.waitFor(() => expect(toasts()).toContain('User created successfully'))
+    expect(toastIcon('success').classList).toContain('mdi')
+    expect(toastIcon('success').classList).toContain('mdi-check-circle')
   })
 
   it('edits the chosen user with their data and an empty password, and saves it with their id', async () => {
@@ -185,6 +189,8 @@ describe('User management page', () => {
     dialogButton('Save').click()
 
     await vi.waitFor(() => expect(toasts()).toContain('Username already exists'))
+    expect(toastIcon('alert').classList).toContain('mdi')
+    expect(toastIcon('alert').classList).toContain('mdi-alert')
     expect(activeDialog()?.textContent).toContain('New User')
     expect(fieldInput('Username').value).toBe('alice')
   })
