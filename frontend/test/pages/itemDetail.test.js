@@ -9,8 +9,8 @@ const DATASET = { id: 3, name: 'test' }
 const ROUTE = `/dataset/${DATASET.name}/item/6`
 
 const TAG_INFOS = [
-  { tagName: 'race.km', alias: 'km', type: 'LONG', description: 'Kilometres run' },
-  { tagName: 'place', alias: null, type: 'STRING', description: '' }
+  { tagName: 'place', alias: null, type: 'STRING', description: '' },
+  { tagName: 'race.km', alias: 'km', type: 'LONG', description: 'Kilometres run' }
 ]
 
 const makeItem = (tags = []) => ({
@@ -211,7 +211,6 @@ describe('Item detail page', () => {
       await openAddTagDialog()
 
       await typeInto('Name', 'finisher')
-      await choose('Type', 'String')
       await typeInto('Value', 'yes')
       dialogButton('Save').click()
 
@@ -275,6 +274,7 @@ describe('Item detail page', () => {
     it('asks first, then deletes the item and goes back', async () => {
       await mountWithItem()
       const deleteItem = vi.spyOn(carabassa, 'deleteItem').mockResolvedValue()
+      // The test router has no navigation history, so "goes back" is checked on router.back itself.
       const back = vi.spyOn(useRouter(), 'back').mockImplementation(() => {})
       await openDeleteItemDialog()
       expect(deleteItem).not.toHaveBeenCalled()
