@@ -30,6 +30,8 @@ first follow steps 1 to 3 of `.claude/commands/plan-issue.md` for issue #$ARGUME
      durable. The implementer of a slice reads only that slice's plan, so repeat in it the
      stories it covers and the decisions it needs, the testing decisions included. Name files
      only where a decision fixes them: the code will have changed by the time the slice starts.
+     A change to `.github/workflows/` goes in the `### To do by hand` section of the slice that
+     needs it, as that step says: the implementer cannot push it.
 4. Show me the spec and the plans, and iterate on them with me until I explicitly approve
    them. Point out the test seams: they are where the implementer will write its tests. An
    approval of the spec and plans (such as "ok" or "Start the plan") approves their content,
