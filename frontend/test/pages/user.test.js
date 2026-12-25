@@ -97,6 +97,51 @@ describe('Profile page', () => {
       expect(changeMyPassword).not.toHaveBeenCalled()
     })
 
+    it('cannot be updated after changing only the new password', async () => {
+      const changeMyPassword = vi.spyOn(carabassa, 'changeMyPassword').mockResolvedValue()
+      await mountPage()
+      await openPasswordDialog()
+      await typePasswords('secret', 'secret')
+      await vi.waitFor(() => expect(dialogButton('Update').disabled).toBe(false))
+
+      type('New Password', 'other-one')
+
+      await vi.waitFor(() => expect(dialogButton('Update').disabled).toBe(true))
+      expect(activeDialog().textContent).toContain('Passwords must match')
+      dialogButton('Update').click()
+      await flushPromises()
+      expect(changeMyPassword).not.toHaveBeenCalled()
+
+      type('New Password', 'secret')
+
+      await vi.waitFor(() => expect(dialogButton('Update').disabled).toBe(false))
+      expect(activeDialog().textContent).not.toContain('Passwords must match')
+    })
+
+    it('does not complain about the confirmation before it is filled in', async () => {
+      vi.spyOn(carabassa, 'changeMyPassword').mockResolvedValue()
+      await mountPage()
+      await openPasswordDialog()
+
+      type('New Password', 'abc')
+
+      await vi.waitFor(() =>
+        expect(activeDialog().textContent).toContain('Password must be at least 4 characters'))
+      expect(activeDialog().textContent).not.toContain('Confirmation is required')
+      expect(activeDialog().textContent).not.toContain('Passwords must match')
+
+      await typePasswords('secret', 'secret')
+      await vi.waitFor(() => expect(dialogButton('Update').disabled).toBe(false))
+      dialogButton('Update').click()
+      await vi.waitFor(() => expect(activeDialog()).toBeNull())
+
+      await openPasswordDialog()
+      await flushPromises()
+      expect(activeDialog().textContent).not.toContain('Confirmation is required')
+      expect(activeDialog().textContent).not.toContain('Passwords must match')
+      expect(activeDialog().textContent).not.toContain('Password is required')
+    })
+
     it('sends the new password and closes the dialog when both match', async () => {
       const changeMyPassword = vi.spyOn(carabassa, 'changeMyPassword').mockResolvedValue()
       await mountPage()
