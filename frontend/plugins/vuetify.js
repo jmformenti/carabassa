@@ -8,7 +8,6 @@ export default defineNuxtPlugin(nuxtApp => {
   const vuetify = createVuetify({
     components,
     directives,
-    customVariables: ['~/assets/variables.scss'],
     theme: {
       themes: {
         light: {
