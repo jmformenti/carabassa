@@ -48,10 +48,11 @@ cd backend && mvn test
 ```
 
 ### Check the frontend
-The frontend has no tests.
+The frontend tests are in `frontend/test/` and run with Vitest in a simulated browser, without a backend. New tests follow `frontend/test/components/ItemSearch.test.js`.
 
 ```bash
 cd frontend && yarn lint
+cd frontend && yarn test
 cd frontend && yarn generate
 ```
 
