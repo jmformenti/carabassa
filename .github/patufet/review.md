@@ -2,3 +2,4 @@
 - REST controllers are declared as interfaces in `restapi/controller/` with the implementation in `restapi/controller/impl/`. Mapping annotations belong on the interface.
 - Representations in `backend/server/api/model` are shared with the CLI. A change there affects `cli/` too.
 - Frontend search strings are parsed by `SearchCriteriaParser` (backend core). Values with spaces must be quoted, and DATE values use `yyyy-MM-dd`.
+- A test or assertion that cannot fail for the behaviour it names, or that leaves out a case the plan lists, is a `warning`, not a nit: the verdict is `warning`, so that the flow fixes it. If the PR description explains why it cannot fail and the behaviour is still covered, it is not a problem.
