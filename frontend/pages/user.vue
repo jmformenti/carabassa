@@ -24,7 +24,7 @@
               </v-icon>
             </v-avatar>
             <div>
-              <div class="text-h8 font-weight-bold">{{ authStore.username }}</div>
+              <div class="font-weight-bold">{{ authStore.username }}</div>
               <div class="text-body-small text-grey-darken-1">
                 Role: {{ authStore.role || 'Unknown' }}
               </div>
