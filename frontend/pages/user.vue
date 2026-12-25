@@ -155,11 +155,9 @@
 import { ref, watch, onMounted } from 'vue'
 import { useAuthStore } from '~/stores/auth'
 import { useNuxtApp } from '#app'
-import AWN from 'awesome-notifications'
 
 const authStore = useAuthStore()
-const { $carabassa } = useNuxtApp()
-const notifier = new AWN()
+const { $carabassa, $notification: notifier } = useNuxtApp()
 
 const form = ref(null)
 const confirmPasswordField = ref(null)

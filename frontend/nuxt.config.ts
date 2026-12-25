@@ -32,7 +32,6 @@ export default defineNuxtConfig({
     'vuetify/styles',
     '@mdi/font/css/materialdesignicons.min.css',
     'awesome-notifications/dist/style.css',
-    '@fortawesome/fontawesome-free/css/all.min.css'
   ],
   build: {
     transpile: ['vuetify'],

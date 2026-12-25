@@ -22,7 +22,6 @@
     "vitest": "^5"
   },
   "dependencies": {
-    "@fortawesome/fontawesome-free": "^6.7.2",
     "@mdi/font": "^7.4.47",
     "@pinia/nuxt": "^1.0.4",
     "@vue/devtools-api": "^8.2.1",

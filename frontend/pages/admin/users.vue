@@ -166,10 +166,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useNuxtApp } from '#app'
-import AWN from 'awesome-notifications'
 
-const { $carabassa } = useNuxtApp()
-const notifier = new AWN()
+const { $carabassa, $notification: notifier } = useNuxtApp()
 
 const loading = ref(false)
 const dialog = ref(false)
