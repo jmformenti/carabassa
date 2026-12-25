@@ -92,6 +92,8 @@ describe('Profile page', () => {
       await typePasswords(password, confirmation)
 
       await vi.waitFor(() => expect(dialogButton('Update').disabled).toBe(true))
+      dialogButton('Update').click()
+      await flushPromises()
       expect(changeMyPassword).not.toHaveBeenCalled()
     })
 
