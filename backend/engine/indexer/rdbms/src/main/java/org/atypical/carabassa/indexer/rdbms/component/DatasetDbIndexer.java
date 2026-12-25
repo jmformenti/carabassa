@@ -299,9 +299,9 @@ public class DatasetDbIndexer implements DatasetIndexer {
             Object value = condition.getValue();
 
             if (ATTR_MISSING_TAG.equals(key) && value != null) {
-                value = resolveTagAlias(value.toString());
+                value = resolveSearchAlias(value.toString());
             } else if (!isReservedSearchKey(key)) {
-                key = resolveTagAlias(key);
+                key = resolveSearchAlias(key);
             }
 
             resolvedCriteria.add(new SearchConditionImpl(key, condition.getOperation(), value));
@@ -314,6 +314,16 @@ public class DatasetDbIndexer implements DatasetIndexer {
             return null;
         }
         return tagInfoRepository.findByAlias(candidate)
+                .map(TagInfoEntity::getTagName)
+                .orElse(candidate);
+    }
+
+    private String resolveSearchAlias(String candidate) {
+        if (candidate == null) {
+            return null;
+        }
+        return tagInfoRepository.findByAlias(candidate)
+                .or(() -> tagInfoRepository.findFirstByAliasIgnoreCaseOrderById(candidate))
                 .map(TagInfoEntity::getTagName)
                 .orElse(candidate);
     }

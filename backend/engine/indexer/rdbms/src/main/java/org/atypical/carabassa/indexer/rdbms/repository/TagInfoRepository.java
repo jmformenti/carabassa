@@ -10,4 +10,6 @@ public interface TagInfoRepository extends JpaRepository<TagInfoEntity, Long> {
     Optional<TagInfoEntity> findByTagName(String tagName);
 
     Optional<TagInfoEntity> findByAlias(String alias);
+
+    Optional<TagInfoEntity> findFirstByAliasIgnoreCaseOrderById(String alias);
 }

@@ -25,6 +25,7 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 
+import java.math.BigDecimal;
 import java.text.ParseException;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -132,8 +133,7 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
                     return builder.lessThanOrEqualTo(root.get(IndexedItemEntity_.ARCHIVE_TIME),
                             periodDates.getSecond());
                 case ATTR_MISSING_TAG:
-                    Subquery<Long> subquery = itemsWithMissingTag(query, condition.getValue().toString(), builder);
-                    return builder.not(root.get(IndexedItemEntity_.ID).in(subquery));
+                    return builder.not(existsTagCondition(query, condition.getValue().toString(), null, builder, root));
                 default:
                     return existsTagCondition(query, condition.getKey(), condition.getValue().toString(), builder, root);
             }
@@ -156,14 +156,6 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
             }
         }
         throw new IllegalArgumentException(String.format("Operation %s not implemented yet", condition.getOperation()));
-    }
-
-    private Subquery<Long> itemsWithMissingTag(CriteriaQuery<?> query, String tag, CriteriaBuilder builder) {
-        Subquery<Long> subquery = query.subquery(Long.class);
-        Root<TagEntity> subRoot = subquery.from(TagEntity.class);
-        subquery.where(resolveTagNamePredicate(builder, subRoot, tag));
-        subquery.select(subRoot.get("itemId"));
-        return subquery;
     }
 
     private Predicate existsTagCondition(CriteriaQuery<?> query, String tagName, String tagValue,
@@ -191,8 +183,17 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
 
         if (tagValue != null) {
             if (op == null || op == SearchOperator.EQUAL) {
-                subPredicates.add(builder.equal(builder.lower(subRoot.get(TagEntity_.TEXT_VALUE)),
-                        builder.lower(builder.literal(tagValue))));
+                Predicate textPredicate = builder.equal(builder.lower(subRoot.get(TagEntity_.TEXT_VALUE)),
+                        builder.lower(builder.literal(tagValue)));
+                Double number = parseNumber(tagValue);
+                if (number == null) {
+                    subPredicates.add(textPredicate);
+                } else {
+                    // the text of a decimal depends on the server locale, so compare the number too
+                    subPredicates.add(builder.or(textPredicate, builder.and(
+                            builder.equal(subRoot.get(TagEntity_.VALUE_TYPE), ValueType.DOUBLE),
+                            builder.equal(subRoot.get(TagEntity_.DOUBLE_VALUE), number))));
+                }
             } else {
                 Double val;
                 try {
@@ -236,8 +237,18 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
         return builder.exists(subquery);
     }
 
+    private Double parseNumber(String value) {
+        try {
+            // BigDecimal, unlike Double.parseDouble, rejects texts such as "10.5d" or "NaN"
+            return new BigDecimal(value).doubleValue();
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     private Predicate resolveTagNamePredicate(CriteriaBuilder builder, Root<TagEntity> subRoot, String tagName) {
-        return builder.equal(subRoot.get(TagEntity_.NAME), tagName);
+        return builder.equal(builder.lower(subRoot.get(TagEntity_.NAME)),
+                builder.lower(builder.literal(tagName)));
     }
 
     private Pair<Instant, Instant> getPeriodDates(String value) {
