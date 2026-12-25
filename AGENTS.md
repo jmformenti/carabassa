@@ -74,3 +74,4 @@ The `mcp-server/` directory contains an MCP (Model Context Protocol) server that
 - When the REST API changes (new endpoints, modified request/response fields, removed operations), update both:
   - `mcp-server/carabassa_mcp/server.py` — MCP tools that wrap the API
   - `cli/` — the Carabassa CLI client
+- Yarn does not add package versions published less than 3 days ago, and packages cannot run install scripts (`frontend/.yarnrc.yml`). For an urgent security fix, skip the wait once with `YARN_NPM_MINIMAL_AGE_GATE=0 yarn up <package>`, and say so in the pull request.
