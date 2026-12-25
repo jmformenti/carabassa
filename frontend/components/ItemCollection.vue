@@ -23,8 +23,8 @@
         <ItemSearch
           v-if="allowSearch"
           v-model="searchString"
-          v-model:sortField="selectedSortField"
-          v-model:sortDirection="selectedSortDirection"
+          v-model:sort-field="selectedSortField"
+          v-model:sort-direction="selectedSortDirection"
           @search="search"
         />
 
@@ -561,7 +561,7 @@ watch(() => datasetStore.dataset, (newVal) => {
   }
 })
 
-watch(() => props.favorites, (newVal) => {
+watch(() => props.favorites, () => {
   reset()
   getItems()
 })

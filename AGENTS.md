@@ -48,6 +48,7 @@ cd backend && mvn test
 The frontend has no tests.
 
 ```bash
+cd frontend && yarn lint
 cd frontend && yarn generate
 ```
 

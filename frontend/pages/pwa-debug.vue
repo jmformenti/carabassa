@@ -80,7 +80,6 @@ const getDisplayMode = () => {
 }
 
 const log = (source) => {
-  // eslint-disable-next-line no-console
   console.log(`[pwa-debug:${source}]`, { ...debug })
 }
 

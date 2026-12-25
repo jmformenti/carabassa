@@ -2,7 +2,7 @@
   <v-overlay
     :model-value="modelValue"
     class="align-center justify-center"
-    @update:modelValue="$emit('update:modelValue', $event)"
+    @update:model-value="$emit('update:modelValue', $event)"
   >
     <v-card
       v-if="item"
@@ -64,21 +64,11 @@
         <v-spacer />
       </v-card-actions>
     </v-card>
-
-    <v-snackbar
-      v-model="snackbar"
-      :timeout="2000"
-      color="primary"
-      location="top"
-    >
-      Link copied to clipboard
-    </v-snackbar>
   </v-overlay>
 </template>
 
 <script setup>
 import { isVideo, formatDate } from '~/utils/itemUtils'
-import ItemActions from '~/components/ItemActions.vue'
 
 const props = defineProps({
   modelValue: {
@@ -101,11 +91,6 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'previous', 'next', 'delete'])
 
-const router = useRouter()
-const route = useRoute()
-const { $notification } = useNuxtApp()
-const snackbar = ref(false)
-const { copyItemLink } = useItemActions()
 const touchState = ref({
   active: false,
   startX: 0,
@@ -155,27 +140,6 @@ const onTouchEnd = () => {
 
 const onTouchCancel = () => {
   touchState.value.active = false
-}
-
-const navigateDetail = () => {
-  emit('update:modelValue', false)
-  const datasetName = props.item.datasetName || route.params.name
-  if (datasetName) {
-    router.push(`/dataset/${datasetName}/item/${props.item.id}`)
-    return
-  }
-  $notification.alert('No dataset in context.')
-}
-
-const copyLink = async () => {
-  const ok = await copyItemLink({
-    datasetName: route.params.name,
-    itemId: props.item?.id,
-    fallbackUrl: window.location.href
-  })
-  if (ok) {
-    snackbar.value = true
-  }
 }
 </script>
 

@@ -18,10 +18,10 @@
         :open-on-focus="false"
         :offset="[0, 5]"
       >
-        <template #activator="{ props: menuProps }">
+        <template #activator>
           <v-text-field
-            ref="textField"
             id="search-input"
+            ref="textField"
             v-model="searchString"
             label="Search"
             variant="underlined"
@@ -102,7 +102,7 @@
         item-value="value"
         label="Order by"
         variant="underlined"
-        @update:modelValue="onSortFieldChange"
+        @update:model-value="onSortFieldChange"
       >
         <template #append>
           <v-btn

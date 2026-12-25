@@ -9,11 +9,11 @@
     "lint": "eslint ."
   },
   "devDependencies": {
-    "@nuxt/eslint-config": "^0.7.4",
+    "@nuxt/eslint": "^1.17.0",
     "@vite-pwa/nuxt": "^1.1.1",
-    "eslint": "^9.18.0",
+    "eslint": "^10",
     "nuxt": "^4.4.6",
-    "vite-plugin-eslint2": "^5.0.4"
+    "typescript": "^5"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^6.7.2",

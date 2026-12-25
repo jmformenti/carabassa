@@ -15,17 +15,17 @@
                 prepend-icon="mdi-account"
                 type="text"
                 required
-              ></v-text-field>
+              />
 
               <v-text-field
-                v-model="password"
                 id="password"
+                v-model="password"
                 label="Password"
                 name="password"
                 prepend-icon="mdi-lock"
                 type="password"
                 required
-              ></v-text-field>
+              />
 
               <v-alert
                 v-if="errorMessage"
@@ -38,8 +38,8 @@
             </v-form>
           </v-card-text>
           <v-card-actions>
-            <v-spacer></v-spacer>
-            <v-btn color="primary" @click="submitForm" :loading="loading">Login</v-btn>
+            <v-spacer />
+            <v-btn color="primary" :loading="loading" @click="submitForm">Login</v-btn>
           </v-card-actions>
         </v-card>
       </v-col>

@@ -1,12 +1,19 @@
 import { defineStore } from 'pinia'
 import { useRuntimeConfig } from '#app'
 
+export interface AuthSession {
+  token: string | null
+  username: string | null
+  role: string | null
+  defaultDataset?: string | null
+}
+
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    token: null,
-    username: null,
-    role: null,
-    defaultDataset: null,
+    token: null as string | null,
+    username: null as string | null,
+    role: null as string | null,
+    defaultDataset: null as string | null,
   }),
   getters: {
     isAuthenticated: (state) => !!state.token,
@@ -14,7 +21,7 @@ export const useAuthStore = defineStore('auth', {
     authHeaders: (state) => (state.token ? { Authorization: `Bearer ${state.token}` } : {}),
   },
   actions: {
-    setSession(data: any) {
+    setSession(data: AuthSession) {
       this.token = data.token
       this.username = data.username
       this.role = data.role
@@ -33,7 +40,7 @@ export const useAuthStore = defineStore('auth', {
     },
     async login(username: string, password: string) {
       const config = useRuntimeConfig()
-      const data: any = await $fetch(`${config.public.apiBaseUrl}/api/auth/login`, {
+      const data = await $fetch<AuthSession>(`${config.public.apiBaseUrl}/api/auth/login`, {
         method: 'POST',
         body: { username, password },
       })
@@ -55,7 +62,7 @@ export const useAuthStore = defineStore('auth', {
           try {
             const data = JSON.parse(saved)
             this.setSession(data)
-          } catch (e) {
+          } catch {
             // ignore
           }
         }
