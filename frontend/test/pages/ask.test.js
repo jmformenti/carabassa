@@ -26,7 +26,7 @@ const makeItems = (from, to) => {
   return items
 }
 
-const askAnswer = (items, totalItems = items.length, summary = 'Photos of Maria in Barcelona', search = 'tag:maria and tag:barcelona') =>
+const askAnswer = (items, totalItems = items.length, summary = 'Items tagged maria and barcelona', search = 'tag:maria and tag:barcelona') =>
   ({ summary, search, items, totalItems })
 
 const itemPage = (items, totalElements, totalPages) => ({
@@ -113,7 +113,7 @@ describe('Ask page', () => {
       await vi.waitFor(() => expect(wrapper.text()).toContain('3 found'))
       expect(askItems).toHaveBeenCalledTimes(1)
       expect(askItems).toHaveBeenCalledWith('Photos of Maria in Barcelona')
-      expect(wrapper.text()).toContain('Photos of Maria in Barcelona')
+      expect(wrapper.text()).toContain('Items tagged maria and barcelona')
       expect(wrapper.find('code').text()).toBe('tag:maria and tag:barcelona')
       expect(shownIds()).toEqual([1, 2, 3])
     })
