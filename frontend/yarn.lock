@@ -2533,14 +2533,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@pinia/nuxt@npm:^0.9.0":
-  version: 0.9.0
-  resolution: "@pinia/nuxt@npm:0.9.0"
+"@pinia/nuxt@npm:^1.0.4":
+  version: 1.0.4
+  resolution: "@pinia/nuxt@npm:1.0.4"
   dependencies:
-    "@nuxt/kit": "npm:^3.9.0"
+    "@nuxt/kit": "npm:^4.7.1"
   peerDependencies:
-    pinia: ^2.3.0
-  checksum: 10/d34839a082334ca159916f13f08f3bd76f6614b07fe49e1495b41aa82b0d1fef0e787c6cbd897f00af8a61c74ad2fd85a4ed9a5a2a95f730825b737149aae1c2
+    pinia: ^4.1.1
+  checksum: 10/6b340c373a3c0201cad848147582883e648b2676a583450c3d3e89a6b00478ebafb7d330f4a697ed6549e84edeaec853f41af9fd02ec4d460292385782c288bd
   languageName: node
   linkType: hard
 
@@ -4045,13 +4045,6 @@ __metadata:
     "@vue/compiler-dom": "npm:3.5.48"
     "@vue/shared": "npm:3.5.48"
   checksum: 10/9b07e884f002e424c82d1d13227bc711be51100dec27fbfeb4e1b32405a5fa69ab970d377d7cf0911aabd549c72097da2a33c5e49baf4a57007deb6b19648e70
-  languageName: node
-  linkType: hard
-
-"@vue/devtools-api@npm:^6.6.3":
-  version: 6.6.4
-  resolution: "@vue/devtools-api@npm:6.6.4"
-  checksum: 10/0fca4912b6ae0185b9375f5d113d417984077db0681c74cf39eb8522eb82c27f662a72e1ae3e0d79e105fdd0a99a7cbd65ed111465d238f60cce10922e02a812
   languageName: node
   linkType: hard
 
@@ -8744,19 +8737,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"pinia@npm:^2.3.1":
-  version: 2.3.1
-  resolution: "pinia@npm:2.3.1"
+"pinia@npm:^4.1.1":
+  version: 4.1.1
+  resolution: "pinia@npm:4.1.1"
   dependencies:
-    "@vue/devtools-api": "npm:^6.6.3"
-    vue-demi: "npm:^0.14.10"
+    nostics: "npm:^1.4.0"
   peerDependencies:
-    typescript: ">=4.4.4"
-    vue: ^2.7.0 || ^3.5.11
+    "@vue/devtools-api": ^8.2.1
+    typescript: ">=5.6.0"
+    vue: ^3.5.11
   peerDependenciesMeta:
+    "@vue/devtools-api":
+      optional: false
     typescript:
       optional: true
-  checksum: 10/2c490c7252ca66921d46ae1bbbb1aa0daa2b531b5bb1c59dc99611e5ac3db2755e51d8919bccb51a87682de0afda9aea8ebb3412e65f8f2c92cf038c08abb7eb
+  checksum: 10/c1501030e2bb0f2c5310e26c4ebab65d7f0528d69bc9b413097faf38d2be8da281042bd5c27e1a2734cd85dd9191919280aba03f0fef7c6328da4dfe67c1b2ca
   languageName: node
   linkType: hard
 
@@ -9535,8 +9530,9 @@ __metadata:
     "@mdi/font": "npm:^7.4.47"
     "@nuxt/eslint": "npm:^1.17.0"
     "@nuxt/test-utils": "npm:^4"
-    "@pinia/nuxt": "npm:^0.9.0"
+    "@pinia/nuxt": "npm:^1.0.4"
     "@vite-pwa/nuxt": "npm:^1.1.1"
+    "@vue/devtools-api": "npm:^8.2.1"
     "@vue/test-utils": "npm:^2"
     awesome-notifications: "npm:^3.1.3"
     eslint: "npm:^10"
@@ -9544,7 +9540,7 @@ __metadata:
     happy-dom: "npm:^21"
     nuxt: "npm:^4.7.1"
     ofetch: "npm:^1.4.1"
-    pinia: "npm:^2.3.1"
+    pinia: "npm:^4.1.1"
     spark-md5: "npm:^3.0.2"
     typescript: "npm:^5"
     vite: "npm:^8.3.7"
@@ -11292,22 +11288,6 @@ __metadata:
   version: 3.4.4
   resolution: "vue-component-type-helpers@npm:3.4.4"
   checksum: 10/ec94fd8266431f30102165de82ffc3d9f9cfce5d1f898bfe057075fb594dfc800c65623b97d649939e2b38ef08bf4f47dff8d651710b93a200bcedfe3563426e
-  languageName: node
-  linkType: hard
-
-"vue-demi@npm:^0.14.10":
-  version: 0.14.10
-  resolution: "vue-demi@npm:0.14.10"
-  peerDependencies:
-    "@vue/composition-api": ^1.0.0-rc.1
-    vue: ^3.0.0-0 || ^2.6.0
-  peerDependenciesMeta:
-    "@vue/composition-api":
-      optional: true
-  bin:
-    vue-demi-fix: bin/vue-demi-fix.js
-    vue-demi-switch: bin/vue-demi-switch.js
-  checksum: 10/3028239c0c25a84361a13ab936fcc9a199f54e0320c2ec1d2f4fdf7da8bae663382b7c1e5b1f5a1a43f6aebc73b955892cd4b6c7b3eaf2b766e18cc2a6f7ebea
   languageName: node
   linkType: hard
 
