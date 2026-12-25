@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isVideo, formatSize, parseTagValue, formatDate } from '~/utils/itemUtils'
+import { isVideo, formatSize, parseTagValue, formatDate, buildTagSearch } from '~/utils/itemUtils'
 
 describe('itemUtils', () => {
   describe('isVideo', () => {
@@ -57,6 +57,40 @@ describe('itemUtils', () => {
 
     it('contains the year', () => {
       expect(formatDate('2019-07-07T12:00:00Z')).toContain('2019')
+    })
+  })
+
+  describe('buildTagSearch', () => {
+    it('is the name and the value, without quotes when they need none', () => {
+      expect(buildTagSearch('place', 'Barcelona')).toBe('place:Barcelona')
+    })
+
+    it('quotes the name and the value that contain spaces', () => {
+      expect(buildTagSearch('race name', 'Cursa de les Aixetes')).toBe('"race name":"Cursa de les Aixetes"')
+      expect(buildTagSearch('race', 'Cursa de les Aixetes')).toBe('race:"Cursa de les Aixetes"')
+    })
+
+    it('quotes a value that contains a search operator', () => {
+      expect(buildTagSearch('time', '10:30')).toBe('time:"10:30"')
+      expect(buildTagSearch('score', 'a<b')).toBe('score:"a<b"')
+      expect(buildTagSearch('score', 'a>b')).toBe('score:"a>b"')
+      expect(buildTagSearch('score', 'a=b')).toBe('score:"a=b"')
+    })
+
+    it('searches a date by its day', () => {
+      expect(buildTagSearch('day', '2025-04-06T00:00:00Z')).toBe('day:2025-04-06')
+    })
+
+    it('is only the name when there is no value', () => {
+      expect(buildTagSearch('holidays', null)).toBe('holidays')
+      expect(buildTagSearch('holidays', undefined)).toBe('holidays')
+      expect(buildTagSearch('holidays', '')).toBe('holidays')
+      expect(buildTagSearch('summer holidays', null)).toBe('"summer holidays"')
+    })
+
+    it('keeps numbers and booleans as they are', () => {
+      expect(buildTagSearch('km', 42)).toBe('km:42')
+      expect(buildTagSearch('public', true)).toBe('public:true')
     })
   })
 })

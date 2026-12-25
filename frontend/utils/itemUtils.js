@@ -49,3 +49,19 @@ export const parseTagValue = (val) => {
   }
   return strVal
 }
+
+const ISO_TIMESTAMP = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/
+const NEEDS_QUOTES = /[\s:<>=]/
+
+const quoteIfNeeded = (text) => NEEDS_QUOTES.test(text) ? `"${text}"` : text
+
+// Builds the search of the items that have a tag, in the syntax the backend understands.
+export const buildTagSearch = (name, value) => {
+  const searchName = quoteIfNeeded(String(name))
+  if (value === null || value === undefined || value === '') return searchName
+
+  const text = String(value)
+  const timestamp = text.match(ISO_TIMESTAMP)
+  const searchValue = timestamp ? timestamp[1] : quoteIfNeeded(text)
+  return `${searchName}:${searchValue}`
+}

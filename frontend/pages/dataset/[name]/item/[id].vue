@@ -427,7 +427,7 @@
 
 <script>
 import ItemActions from '~/components/ItemActions.vue'
-import { isVideo, formatSize, parseTagValue } from '~/utils/itemUtils'
+import { isVideo, formatSize, parseTagValue, buildTagSearch } from '~/utils/itemUtils'
 
 export default {
   components: {
@@ -932,15 +932,9 @@ export default {
       const datasetName = this.$route?.params?.name
       if (!datasetName) return
 
-      const tagValue = tag.value
-      const tagSearchName = this.getTagDisplayName(tag.name)
-      const searchValue = tagValue === null || tagValue === undefined || tagValue === ''
-        ? tagSearchName
-        : `${tagSearchName}:${tagValue}`
-
       this.$router.push({
         path: `/dataset/${datasetName}`,
-        query: { search: searchValue }
+        query: { search: buildTagSearch(this.getTagDisplayName(tag.name), tag.value) }
       })
     },
     confirmDeleteItem() {
