@@ -36,6 +36,6 @@
     8080,
     3000
   ],
-  "postCreateCommand": "corepack enable && corepack prepare yarn@4.5.3 --activate",
+  "postCreateCommand": "corepack enable && corepack prepare yarn@4.19.0 --activate",
   "remoteUser": "vscode"
 }
