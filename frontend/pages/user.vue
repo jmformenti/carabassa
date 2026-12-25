@@ -8,7 +8,7 @@
         lg="7"
       >
         <div class="mt-10">
-          <h2 class="text-h5 text-orange-darken-4 mb-4">Profile</h2>
+          <h2 class="text-headline-small text-orange-darken-4 mt-0 mb-4">Profile</h2>
 
           <div class="d-flex align-center mb-4">
             <v-avatar
@@ -25,7 +25,7 @@
             </v-avatar>
             <div>
               <div class="text-h8 font-weight-bold">{{ authStore.username }}</div>
-              <div class="text-caption text-grey-darken-1">
+              <div class="text-body-small text-grey-darken-1">
                 Role: {{ authStore.role || 'Unknown' }}
               </div>
             </div>
@@ -33,18 +33,18 @@
 
           <v-btn
             variant="text"
-            class="text-decoration-underline px-0 text-body-2"
+            class="text-decoration-underline px-0 text-body-medium"
             color="orange-darken-4"
             @click="dialog = true"
           >
             Change password
           </v-btn>
 
-          <div class="mt-6 text-body-2 text-grey-darken-1">
+          <div class="mt-6 text-body-medium text-grey-darken-1">
             Default dataset:
             <v-btn
               variant="text"
-              class="text-decoration-underline px-1 text-body-2"
+              class="text-decoration-underline px-1 text-body-medium"
               color="orange-darken-4"
               @click="openDefaultDatasetDialog"
             >
@@ -57,7 +57,7 @@
             max-width="460"
           >
             <v-card class="rounded-lg">
-              <v-card-title class="text-h6">Change Password</v-card-title>
+              <v-card-title class="text-title-large">Change Password</v-card-title>
               <v-form
                 ref="form"
                 v-model="valid"
@@ -112,7 +112,7 @@
             max-width="460"
           >
             <v-card class="rounded-lg">
-              <v-card-title class="text-h6">Default Dataset</v-card-title>
+              <v-card-title class="text-title-large">Default Dataset</v-card-title>
               <v-card-text>
                 <v-select
                   v-model="defaultDataset"

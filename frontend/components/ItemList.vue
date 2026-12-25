@@ -5,6 +5,7 @@
         v-for="item of items"
         :key="item.id"
         class="d-flex child-flex"
+        :title="`${item.id} - ${item.archiveTime}`"
         cols="12"
         sm="4"
         md="3"
@@ -16,7 +17,6 @@
           :aspect-ratio="1"
           cover
           class="with-pointer grey lighten-2 rounded"
-          :title="`${item.id} - ${item.archiveTime}`"
           @click="$emit('select', item)"
         >
           <div

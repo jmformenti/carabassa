@@ -56,7 +56,7 @@ describe('Item detail page', () => {
     .find(button => button.textContent.trim() === text)
   const dialogField = (label) => [...activeDialog().querySelectorAll('.v-input')]
     .find(input => input.querySelector('.v-label')?.textContent.trim() === label)
-  const dialogInput = (label) => dialogField(label).querySelector('input')
+  const dialogInput = (label) => dialogField(label).querySelector('input:not([type="hidden"])')
 
   const menuOption = (text) => [...document.querySelectorAll('.v-menu.v-overlay--active .v-list-item')]
     .find(option => option.querySelector('.v-list-item-title')?.textContent.trim() === text)
@@ -133,6 +133,16 @@ describe('Item detail page', () => {
   })
 
   describe('adding a tag', () => {
+    it('shows the description of a tag name in the list of names', async () => {
+      await mountWithItem()
+      await openAddTagDialog()
+
+      dialogField('Name').querySelector('.v-field').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+
+      await vi.waitFor(() => expect(menuOption('km')?.querySelector('.v-list-item-subtitle')?.textContent.trim())
+        .toBe('Kilometres run'))
+    })
+
     it('sends the real name, the value and the fixed type of the chosen tag, then shows it', async () => {
       const added = { id: 14, name: 'race.km', value: 10 }
       const getItem = await mountWithItem(makeItem([BASE_TAGS[1]]))

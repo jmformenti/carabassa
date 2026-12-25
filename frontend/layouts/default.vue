@@ -96,7 +96,7 @@
       max-width="420"
     >
       <v-card>
-        <v-card-title class="text-h6">Session expiring</v-card-title>
+        <v-card-title class="text-title-large">Session expiring</v-card-title>
         <v-card-text>
           Your session will expire soon. Do you want to continue?
         </v-card-text>

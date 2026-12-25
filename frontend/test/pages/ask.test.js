@@ -54,8 +54,8 @@ describe('Ask page', () => {
   const pressEnter = () => questionField().trigger('keydown', { key: 'Enter' })
   const errorAlert = () => wrapper.find('.v-alert')
 
-  const tile = (id) => wrapper.find(`.v-img[title^="${id} -"]`)
-  const shownIds = () => wrapper.findAll('.v-img[title]').map(img => Number(img.attributes('title').split(' - ')[0]))
+  const tile = (id) => wrapper.find(`.v-col[title^="${id} -"]`)
+  const shownIds = () => wrapper.findAll('.v-col[title]').map(tile => Number(tile.attributes('title').split(' - ')[0]))
 
   const activeOverlay = () => document.querySelector('.v-overlay--active')
   const overlayTitle = () => document.querySelector('.v-overlay--active .overlay-card .v-card-title')?.textContent.trim()
@@ -287,14 +287,14 @@ describe('Ask page', () => {
     it('opens the clicked item', async () => {
       await askAndWait()
 
-      await tile(2).trigger('click')
+      await tile(2).find('.v-img').trigger('click')
 
       await vi.waitFor(() => expect(overlayTitle()).toBe('photo-2.jpg'))
     })
 
     it('changes the item with the arrow keys and closes with Escape', async () => {
       await askAndWait()
-      await tile(1).trigger('click')
+      await tile(1).find('.v-img').trigger('click')
       await vi.waitFor(() => expect(overlayTitle()).toBe('photo-1.jpg'))
 
       pressKey('ArrowRight')

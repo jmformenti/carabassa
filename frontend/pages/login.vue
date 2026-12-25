@@ -1,8 +1,8 @@
 <template>
-  <v-container class="fill-height" fluid>
-    <v-row align="center" justify="center">
+  <v-container class="fill-height d-flex align-center flex-wrap" fluid>
+    <v-row class="justify-center align-center">
       <v-col cols="12" sm="8" md="4">
-        <v-card class="elevation-12">
+        <v-card class="elevation-5">
           <v-toolbar color="primary" dark flat>
             <v-toolbar-title>Login</v-toolbar-title>
           </v-toolbar>
@@ -31,7 +31,6 @@
                 v-if="errorMessage"
                 type="error"
                 class="mt-4"
-                dense
               >
                 {{ errorMessage }}
               </v-alert>
