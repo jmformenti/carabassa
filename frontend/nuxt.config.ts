@@ -85,8 +85,10 @@ export default defineNuxtConfig({
         }
       ]
     },
-    workbox: {
-      navigateFallback: '/'
+    generateSW: {
+      navigateFallback: '/',
+      navigateFallbackDenylist: [/^\/(api|h2)\//],
+      globIgnores: ['**/node_modules/**/*', '200.html', '404.html', '*/**/index.html']
     }
   },
   vite: {
