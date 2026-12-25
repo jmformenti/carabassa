@@ -75,6 +75,7 @@
                     required
                   />
                   <v-text-field
+                    ref="confirmPasswordField"
                     v-model="confirmPassword"
                     color="orange-darken-4"
                     label="Confirm New Password"
@@ -151,7 +152,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { useAuthStore } from '~/stores/auth'
 import { useNuxtApp } from '#app'
 import AWN from 'awesome-notifications'
@@ -161,6 +162,7 @@ const { $carabassa } = useNuxtApp()
 const notifier = new AWN()
 
 const form = ref(null)
+const confirmPasswordField = ref(null)
 const valid = ref(true)
 const loading = ref(false)
 const dialog = ref(false)
@@ -180,6 +182,12 @@ const confirmPasswordRules = [
   v => !!v || 'Confirmation is required',
   v => v === password.value || 'Passwords must match'
 ]
+
+watch(password, () => {
+  if (confirmPassword.value) {
+    confirmPasswordField.value?.validate()
+  }
+}, { flush: 'post' })
 
 const updatePassword = async () => {
   loading.value = true
