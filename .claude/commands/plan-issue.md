@@ -52,6 +52,13 @@ leave none open, in a plan small enough for one pull request. Follow these steps
      ask me about it as in step 3.
    - The existing tests that the new ones should follow.
    - For a bug, the first test is the one that reproduces it.
+
+   The implementer cannot push changes to `.github/workflows/`: its token has no `workflows`
+   permission. If the change needs one, put it in a `### To do by hand` section with the exact
+   diff and when to apply it (in the pull request, or after merging it), not in the files to
+   touch nor in the acceptance criteria. Say in that section that it is not the implementer's
+   work and does not keep the pull request in draft, and that the implementer copies the
+   section into the pull request description. Point it out to me when you show me the plan.
 6. Show me the plan and iterate on it with me until I explicitly approve it. Point out the
    test seams: they are where the implementer will write its tests. An approval of the plan
    (such as "ok" or "Start the plan") approves its content, not its publication: then end your
