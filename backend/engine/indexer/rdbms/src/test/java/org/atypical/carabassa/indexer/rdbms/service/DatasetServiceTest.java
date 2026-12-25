@@ -21,9 +21,12 @@ import org.atypical.carabassa.core.model.impl.DatasetImpl;
 import org.atypical.carabassa.core.model.impl.SearchConditionImpl;
 import org.atypical.carabassa.core.model.impl.SearchCriteriaImpl;
 import org.atypical.carabassa.core.model.impl.TagImpl;
+import org.atypical.carabassa.core.search.SearchCriteriaParser;
 import org.atypical.carabassa.core.service.DatasetService;
 import org.atypical.carabassa.indexer.rdbms.configuration.IndexerRdbmsConfiguration;
 import org.atypical.carabassa.indexer.rdbms.entity.TagEntity;
+import org.atypical.carabassa.indexer.rdbms.entity.TagInfoEntity;
+import org.atypical.carabassa.indexer.rdbms.repository.TagInfoRepository;
 import org.atypical.carabassa.indexer.rdbms.test.configuration.TestConfiguration;
 import org.atypical.carabassa.indexer.rdbms.test.helper.TestHelper;
 import org.atypical.carabassa.storage.fs.component.DatasetFSStorage;
@@ -37,6 +40,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -62,6 +67,9 @@ public class DatasetServiceTest {
 
     @Autowired
     private TestEntityManager entityManager;
+
+    @Autowired
+    private TagInfoRepository tagInfoRepository;
 
     @Value("${carabassa.repodir}")
     private String repoDir;
@@ -727,6 +735,88 @@ public class DatasetServiceTest {
         assertNotNull(indexedItems);
         assertEquals(1, indexedItems.getNumberOfElements());
         assertEquals(1, indexedItems.getTotalElements());
+    }
+
+    @Test
+    void findItemsSearchParsedTagNameWithCapitals() throws EntityNotFoundException, IOException, EntityExistsException {
+        final String FILENAME1 = "IMG_VALID.jpg";
+        final String FILENAME2 = "IMG_NO_DATE.jpg";
+
+        // GIVEN
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+        datasetService.addItem(dataset, ItemType.IMAGE, FILENAME1, TestHelper.getImageResource(FILENAME1));
+        datasetService.addItem(dataset, ItemType.IMAGE, FILENAME2, TestHelper.getImageResource(FILENAME2));
+
+        // required to save item in db
+        entityManager.flush();
+
+        // WHEN
+        SearchCriteria searchCriteria = SearchCriteriaParser.parse("meta.YearCreated:2005");
+        Page<IndexedItem> indexedItems = datasetService.findItems(dataset, searchCriteria, PageRequest.of(0, 10));
+
+        // THEN
+        assertNotNull(indexedItems);
+        assertEquals(1, indexedItems.getTotalElements());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            // search | expected item: 1, 2 or none
+            "META.yearcreated:2005 | 1",
+            "race:sprint | 1",
+            "Race:sprint | 1",
+            "\"Race Name\":sprint | 1",
+            "\"race name\":sprint | 1",
+            "missing_tag:race | 2",
+            "missing_tag:Race | 2",
+            "missing_tag:\"race name\" | 2",
+            "km:10.567 | 1",
+            "alt:1234.5 | 1",
+            "half:10.5 | 1",
+            "10.567 | 1",
+            "n:1234 | 1",
+            "km>10 | 1",
+            "km:10.56 | ",
+            "km:10.567d | " })
+    void findItemsSearchParsed(String search, Integer expectedItem)
+            throws EntityNotFoundException, IOException, EntityExistsException {
+        final String FILENAME1 = "IMG_VALID.jpg";
+        final String FILENAME2 = "IMG_NO_DATE.jpg";
+
+        // GIVEN
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+        IndexedItem item1 = datasetService.addItem(dataset, ItemType.IMAGE, FILENAME1,
+                TestHelper.getImageResource(FILENAME1));
+        IndexedItem item2 = datasetService.addItem(dataset, ItemType.IMAGE, FILENAME2,
+                TestHelper.getImageResource(FILENAME2));
+
+        datasetService.addItemTag(dataset, item1.getId(), new TagEntity(new TagImpl("Race", "sprint")));
+        datasetService.addItemTag(dataset, item1.getId(), new TagEntity(new TagImpl("km", 10.567d)));
+        datasetService.addItemTag(dataset, item1.getId(), new TagEntity(new TagImpl("alt", 1234.5d)));
+        datasetService.addItemTag(dataset, item1.getId(), new TagEntity(new TagImpl("half", 10.5d)));
+        datasetService.addItemTag(dataset, item1.getId(), new TagEntity(new TagImpl("n", 1234L)));
+
+        TagInfoEntity tagInfo = new TagInfoEntity();
+        tagInfo.setTagName("Race");
+        tagInfo.setAlias("Race Name");
+        tagInfoRepository.save(tagInfo);
+
+        // required to save item in db
+        entityManager.flush();
+
+        // WHEN
+        Page<IndexedItem> indexedItems = datasetService.findItems(dataset, SearchCriteriaParser.parse(search),
+                PageRequest.of(0, 10));
+
+        // THEN
+        assertNotNull(indexedItems);
+        if (expectedItem == null) {
+            assertEquals(0, indexedItems.getTotalElements());
+        } else {
+            assertEquals(1, indexedItems.getTotalElements());
+            IndexedItem expected = expectedItem == 1 ? item1 : item2;
+            assertEquals(expected.getId(), indexedItems.getContent().get(0).getId());
+        }
     }
 
     @Test
