@@ -28,6 +28,7 @@
             clear-icon="mdi-close-circle"
             clearable
             @keyup.enter="onSearch"
+            @click:clear="onClear"
             @input="handleInput"
             @click="handleInput"
           >
@@ -181,6 +182,12 @@ watch(localSortDirection, (newVal) => emit('update:sortDirection', newVal))
 
 const onSearch = () => {
   emit('search')
+}
+
+const onClear = async () => {
+  menu.value = false
+  await nextTick()
+  onSearch()
 }
 
 const onSortFieldChange = async () => {
