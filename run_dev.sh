@@ -94,7 +94,7 @@ echo "Starting frontend..."
 start_detached "${DEV_DIR}/frontend.pid" bash -lc "
   set -euo pipefail
   cd \"${ROOT_DIR}/frontend\"
-  exec yarn dev --host --port 3000
+  exec yarn dev --host 0.0.0.0 --port 3000
 " > "${frontend_log}" 2>&1
 
 echo "Waiting for backend to be ready..."
