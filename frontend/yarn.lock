@@ -3160,6 +3160,46 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@vuetify/v0@npm:^1.2.3":
+  version: 1.5.0
+  resolution: "@vuetify/v0@npm:1.5.0"
+  peerDependencies:
+    "@adobe/leonardo-contrast-colors": ">=1.0.0"
+    "@ant-design/colors": ">=7.0.0"
+    "@flagsmith/flagsmith": ">=11.0.0"
+    "@floating-ui/dom": ">=1.8.0"
+    "@js-temporal/polyfill": ">=0.5.0"
+    "@material/material-color-utilities": ">=0.3.0"
+    "@vue/devtools-api": ">=7.0.0"
+    launchdarkly-js-client-sdk: ^3.0.0
+    posthog-js: ^1.0.0
+    vue: ">=3.5.0 || >=3.6.0-0"
+    vue-i18n: ">=10.0.0"
+  peerDependenciesMeta:
+    "@adobe/leonardo-contrast-colors":
+      optional: true
+    "@ant-design/colors":
+      optional: true
+    "@flagsmith/flagsmith":
+      optional: true
+    "@floating-ui/dom":
+      optional: true
+    "@js-temporal/polyfill":
+      optional: true
+    "@material/material-color-utilities":
+      optional: true
+    "@vue/devtools-api":
+      optional: true
+    launchdarkly-js-client-sdk:
+      optional: true
+    posthog-js:
+      optional: true
+    vue-i18n:
+      optional: true
+  checksum: 10/07e887a781f2e34e9734fd9800c7a894d17489f237110052520cff7ed0e9088a9f035f131b74d1d832257934ba6546b14e5152450b48906692465d8ee2c26230
+  languageName: node
+  linkType: hard
+
 "abbrev@npm:^3.0.0":
   version: 3.0.1
   resolution: "abbrev@npm:3.0.1"
@@ -7408,7 +7448,7 @@ __metadata:
     vite: "npm:^8.3.7"
     vitest: "npm:^5"
     vue: "npm:^3.5.48"
-    vuetify: "npm:^3.11.8"
+    vuetify: "npm:^4.4.2"
   languageName: unknown
   linkType: soft
 
@@ -8871,13 +8911,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vuetify@npm:^3.11.8":
-  version: 3.13.7
-  resolution: "vuetify@npm:3.13.7"
+"vuetify@npm:^4.4.2":
+  version: 4.4.2
+  resolution: "vuetify@npm:4.4.2"
+  dependencies:
+    "@vuetify/v0": "npm:^1.2.3"
   peerDependencies:
-    typescript: ">=4.7"
+    typescript: ">=5.4"
     vite-plugin-vuetify: ">=2.1.0"
-    vue: ^3.5.0
+    vue: ^3.5.0 || ^3.6.0-0
     webpack-plugin-vuetify: ">=3.1.0"
   peerDependenciesMeta:
     typescript:
@@ -8886,7 +8928,7 @@ __metadata:
       optional: true
     webpack-plugin-vuetify:
       optional: true
-  checksum: 10/1ff580563fa43ccd608e39ffa9de4f2c5a3ed875910943cd6da936e6a5b24eb82213c66a13e5c692b8cedbea0ce87b2b8901fd74c129177075c9edeac5b65070
+  checksum: 10/6d46e18aaa09d5111702831bd0c43f323c27c2ddcb201fa23a5a34c5222d04a9e8e2cdc9138c15f499db4c01f0f32181b0ccbdfcfe7e1432ee733dcc221c0d44
   languageName: node
   linkType: hard
 

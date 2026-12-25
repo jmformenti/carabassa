@@ -5,7 +5,7 @@
         <v-col>
           <div class="d-flex align-center mb-4">
             <v-btn icon="mdi-arrow-left" variant="text" class="mr-4 back-btn" @click="$router.back()" />
-            <h2 class="text-h4 mr-2">{{ item.filename }}</h2>
+            <h2 class="text-headline-large my-0 mr-2">{{ item.filename }}</h2>
             <ItemActions
               :item="item"
               @delete="confirmDeleteItem"
@@ -113,7 +113,7 @@
                     </template>
                   </v-tooltip>
                 </template>
-                <div class="text-body-2">{{ formattedArchiveDate }}</div>
+                <div class="text-body-medium">{{ formattedArchiveDate }}</div>
               </v-list-item>
               <v-list-item class="py-0">
                 <template #prepend>
@@ -123,7 +123,7 @@
                     </template>
                   </v-tooltip>
                 </template>
-                <div class="text-body-2">{{ formattedCreationDate }}</div>
+                <div class="text-body-medium">{{ formattedCreationDate }}</div>
               </v-list-item>
               <v-list-item class="py-0">
                 <template #prepend>
@@ -133,7 +133,7 @@
                     </template>
                   </v-tooltip>
                 </template>
-                <div class="text-body-2">{{ item.type }}</div>
+                <div class="text-body-medium">{{ item.type }}</div>
               </v-list-item>
               <v-list-item class="py-0">
                 <template #prepend>
@@ -143,7 +143,7 @@
                     </template>
                   </v-tooltip>
                 </template>
-                <div class="text-body-2">{{ item.format }}</div>
+                <div class="text-body-medium">{{ item.format }}</div>
               </v-list-item>
               <v-list-item class="py-0">
                 <template #prepend>
@@ -153,7 +153,7 @@
                     </template>
                   </v-tooltip>
                 </template>
-                <div class="text-body-2">{{ formattedSize }}</div>
+                <div class="text-body-medium">{{ formattedSize }}</div>
               </v-list-item>
             </v-list>
           </v-card>
@@ -215,7 +215,7 @@
                   />
                 </v-chip>
               </div>
-              <div v-else class="text-body-2 text-medium-emphasis mt-2">
+              <div v-else class="text-body-medium text-medium-emphasis mt-2">
                 No tags for this item.
               </div>
             </v-card-text>
@@ -237,7 +237,7 @@
     <v-dialog v-model="addTagDialog" max-width="500px">
       <v-card>
         <v-card-title>
-          <span class="text-h5">Add Tag</span>
+          <span class="text-headline-small">Add Tag</span>
         </v-card-title>
         <v-card-text>
           <v-form ref="form" v-model="valid">
@@ -255,12 +255,12 @@
               persistent-hint
               @update:model-value="onTagNameChange"
             >
-              <template #item="{ props, item: tagOption }">
+              <template #item="{ props, internalItem: tagOption }">
                 <v-list-item v-bind="props" :title="undefined" :subtitle="undefined">
                   <v-list-item-title>{{ tagOption.title }}</v-list-item-title>
                   <v-list-item-subtitle
                     v-if="tagOption.raw?.description"
-                    class="text-caption"
+                    class="text-body-small"
                   >
                     {{ tagOption.raw.description }}
                   </v-list-item-subtitle>
@@ -337,7 +337,7 @@
             </div>
 
             <div v-if="!isVideo" class="mt-4">
-              <div class="text-caption text-medium-emphasis d-flex align-center">
+              <div class="text-body-small text-medium-emphasis d-flex align-center">
                 Bounding Box
                 <v-spacer />
                 <v-btn
@@ -349,7 +349,7 @@
                   @click="tagForm.boundingBox = null"
                 />
               </div>
-              <div v-if="tagForm.boundingBox" class="text-body-2 border pa-2 rounded bg-grey-lighten-4">
+              <div v-if="tagForm.boundingBox" class="text-body-medium border pa-2 rounded bg-grey-lighten-4">
                 <template v-if="boundingBoxDisplay">
                   X: {{ boundingBoxDisplay.minX }},
                   Y: {{ boundingBoxDisplay.minY }},
@@ -360,7 +360,7 @@
                   Loading...
                 </template>
               </div>
-              <div v-else class="text-caption italic font-italic">
+              <div v-else class="text-body-small italic font-italic">
                 Draw on the image to select a region (optional)
               </div>
             </div>
@@ -376,7 +376,7 @@
 
     <v-dialog v-model="deleteTagDialog" max-width="400px">
       <v-card>
-        <v-card-title class="text-h5">Delete Tag</v-card-title>
+        <v-card-title class="text-headline-small">Delete Tag</v-card-title>
         <v-card-text>
           Are you sure you want to delete the tag <strong>{{ getTagDisplayName(tagToDelete?.name) }}</strong>?
         </v-card-text>

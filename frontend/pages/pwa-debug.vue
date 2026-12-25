@@ -1,13 +1,13 @@
 <template>
   <v-container>
     <v-card>
-      <v-card-title class="text-h6">
+      <v-card-title class="text-title-large">
         PWA Debug
       </v-card-title>
       <v-card-subtitle>
         Installation and Service Worker diagnostics
       </v-card-subtitle>
-      <v-card-text class="text-body-2">
+      <v-card-text class="text-body-medium">
         <div>android: {{ debug.isAndroid }}</div>
         <div>secure: {{ debug.isSecureContext }}</div>
         <div>display-mode: {{ debug.displayMode }}</div>

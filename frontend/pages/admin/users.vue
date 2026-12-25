@@ -2,7 +2,7 @@
   <div>
     <v-row class="mb-4">
       <v-col class="d-flex align-center">
-        <h2 class="text-h5 text-orange-darken-4">User Management</h2>
+        <h2 class="text-headline-small text-orange-darken-4 my-0">User Management</h2>
         <v-spacer />
         <v-btn
           color="orange-darken-2"
@@ -71,7 +71,7 @@
     >
       <v-card>
         <v-card-title>
-          <span class="text-h5">{{ formTitle }}</span>
+          <span class="text-headline-small">{{ formTitle }}</span>
         </v-card-title>
 
         <v-card-text>
@@ -138,7 +138,7 @@
       max-width="500px"
     >
       <v-card>
-        <v-card-title class="text-h5 text-center">Are you sure you want to delete this user?</v-card-title>
+        <v-card-title class="text-headline-small text-center">Are you sure you want to delete this user?</v-card-title>
         <v-card-actions>
           <v-spacer />
           <v-btn

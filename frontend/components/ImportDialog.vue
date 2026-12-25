@@ -86,11 +86,11 @@
             >
               Select folder
             </v-btn>
-            <div v-if="hasSavedHandle" class="mt-2 text-caption text-medium-emphasis">
+            <div v-if="hasSavedHandle" class="mt-2 text-body-small text-medium-emphasis">
               <v-icon size="x-small">mdi-information</v-icon>
               Folder selected: {{ savedFolderName }}
             </div>
-            <div v-if="loadingDirectory" class="mt-2 text-caption text-medium-emphasis">
+            <div v-if="loadingDirectory" class="mt-2 text-body-small text-medium-emphasis">
               Loading files... {{ loadingFilesProcessed }} scanned
               <span v-if="loadingFilesMatched > 0">({{ loadingFilesMatched }} matched)</span>
             </div>
@@ -113,7 +113,7 @@
             @change="onFilesSelected"
           >
 
-          <div v-if="pendingFiles.length > 0" class="mt-4 text-body-2 text-medium-emphasis">
+          <div v-if="pendingFiles.length > 0" class="mt-4 text-body-medium text-medium-emphasis">
             <v-icon size="small">mdi-file-multiple</v-icon>
             {{ pendingFiles.length }} file{{ pendingFiles.length !== 1 ? 's' : '' }} selected
           </div>
@@ -121,7 +121,7 @@
 
         <!-- Progress -->
         <div v-if="started">
-          <div class="d-flex justify-space-between text-body-2 mb-1">
+          <div class="d-flex justify-space-between text-body-medium mb-1">
             <span>{{ done }} / {{ total }}</span>
             <span>{{ Math.round(progress) }}%</span>
           </div>
@@ -143,9 +143,9 @@
               :prepend-icon="r.icon"
               :base-color="r.color"
             >
-              <v-list-item-title class="text-body-2">
+              <v-list-item-title class="text-body-medium">
                 <div class="font-weight-medium text-truncate">{{ r.filename }}</div>
-                <div v-if="r.message" class="text-caption text-medium-emphasis message-wrap">
+                <div v-if="r.message" class="text-body-small text-medium-emphasis message-wrap">
                   {{ r.message }}
                 </div>
               </v-list-item-title>
@@ -198,9 +198,9 @@
       </v-card-title>
       <v-card-text>
         Upload
-        <span class="text-orange text-body-1 font-weight-bold">{{ confirmCount }}</span>
+        <span class="text-orange text-body-large font-weight-bold">{{ confirmCount }}</span>
         item(s) to
-        <span class="text-orange text-body-1 font-weight-bold">{{ confirmDatasetName }}</span>
+        <span class="text-orange text-body-large font-weight-bold">{{ confirmDatasetName }}</span>
         ?
       </v-card-text>
       <v-card-actions>

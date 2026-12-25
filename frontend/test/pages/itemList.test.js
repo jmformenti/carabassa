@@ -54,8 +54,8 @@ describe('Item list', () => {
   const router = () => useRouter()
   const currentQuery = () => router().currentRoute.value.query
 
-  const tile = (id) => wrapper.find(`.v-img[title^="${id} -"]`)
-  const shownIds = () => wrapper.findAll('.v-img[title]').map(img => Number(img.attributes('title').split(' - ')[0]))
+  const tile = (id) => wrapper.find(`.v-col[title^="${id} -"]`)
+  const shownIds = () => wrapper.findAll('.v-col[title]').map(tile => Number(tile.attributes('title').split(' - ')[0]))
 
   const activeOverlay = () => document.querySelector('.v-overlay--active')
   const activeDialogButton = (text) => [...document.querySelectorAll('.v-dialog.v-overlay--active .v-btn')]
@@ -203,7 +203,7 @@ describe('Item list', () => {
       await mountDataset()
       await vi.waitFor(() => expect(shownIds()).toHaveLength(3))
 
-      await tile(2).trigger('click')
+      await tile(2).find('.v-img').trigger('click')
 
       await vi.waitFor(() => expect(overlayTitle()).toBe('photo-2.jpg'))
     })
@@ -212,7 +212,7 @@ describe('Item list', () => {
       vi.spyOn(carabassa, 'getItems').mockResolvedValue(itemPage(makeItems(1, 3), 3))
       await mountDataset()
       await vi.waitFor(() => expect(shownIds()).toHaveLength(3))
-      await tile(2).trigger('click')
+      await tile(2).find('.v-img').trigger('click')
       await vi.waitFor(() => expect(overlayTitle()).toBe('photo-2.jpg'))
 
       document.querySelector('.v-overlay--active .next-btn').click()
@@ -230,7 +230,7 @@ describe('Item list', () => {
       vi.spyOn(carabassa, 'getItems').mockResolvedValue(itemPage(makeItems(1, 3), 3))
       await mountDataset()
       await vi.waitFor(() => expect(shownIds()).toHaveLength(3))
-      await tile(1).trigger('click')
+      await tile(1).find('.v-img').trigger('click')
       await vi.waitFor(() => expect(overlayTitle()).toBe('photo-1.jpg'))
 
       pressKey('ArrowRight')
@@ -247,7 +247,7 @@ describe('Item list', () => {
         page === 0 ? itemPage(makeItems(1, 24), 30, 2) : itemPage(makeItems(25, 30), 30, 2))
       await mountDataset()
       await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
-      await tile(24).trigger('click')
+      await tile(24).find('.v-img').trigger('click')
       await vi.waitFor(() => expect(overlayTitle()).toBe('photo-24.jpg'))
 
       document.querySelector('.v-overlay--active .next-btn').click()

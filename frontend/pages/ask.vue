@@ -1,7 +1,7 @@
 <template>
   <div>
     <v-container>
-      <h2 class="text-h5 text-orange-darken-4 mb-4">
+      <h2 class="text-headline-small text-orange-darken-4 mt-0 mb-4">
         Ask
       </h2>
 
@@ -33,7 +33,7 @@
           </v-col>
         </v-row>
 
-        <v-row class="mt-n4">
+        <v-row>
           <v-col class="d-flex">
             <v-btn
               color="orange-darken-2"
@@ -64,12 +64,12 @@
           <v-col>
             <v-card variant="tonal" color="orange-darken-2">
               <v-card-text>
-                <div class="text-body-1">
+                <div class="text-body-large">
                   {{ summary }}
                 </div>
                 <div
                   v-if="search"
-                  class="text-caption text-grey-darken-1 mt-2"
+                  class="text-body-small text-grey-darken-1 mt-2"
                 >
                   search: <code>{{ search }}</code>
                 </div>
@@ -78,9 +78,9 @@
           </v-col>
         </v-row>
 
-        <v-row v-if="searched">
+        <v-row v-if="searched" class="mb-3">
           <v-col class="d-flex align-center">
-            <div class="text-body-2">
+            <div class="text-body-medium">
               {{ totalItems }} found
             </div>
           </v-col>
@@ -98,7 +98,7 @@
           <v-col>
             <div
               v-if="leftItems > 0"
-              class="text-body-2 text-center mt-4"
+              class="text-body-medium text-center mt-4"
             >
               {{ leftItems }} items left
             </div>

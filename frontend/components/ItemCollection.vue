@@ -15,7 +15,7 @@
       <div v-if="hasDataset">
         <h2
           v-if="title"
-          class="text-h5 text-orange-darken-4 mb-4"
+          class="text-headline-small text-orange-darken-4 mt-0 mb-4"
         >
           {{ title }}
         </h2>
@@ -41,9 +41,9 @@
           </v-col>
         </v-row>
 
-        <v-row v-if="searched">
+        <v-row v-if="searched" class="mb-3">
           <v-col class="d-flex align-center">
-            <div class="text-body-2">
+            <div class="text-body-medium">
               {{ totalItems }} found
             </div>
             <v-spacer />
@@ -86,7 +86,7 @@
           <v-col>
             <div
               v-if="leftItems > 0"
-              class="text-body-2 text-center mt-4"
+              class="text-body-medium text-center mt-4"
             >
               {{ leftItems }} items left
             </div>

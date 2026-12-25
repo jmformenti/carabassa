@@ -56,7 +56,7 @@ describe('Filtering the list by a tag of an item', () => {
   const router = () => useRouter()
   const currentRoute = () => router().currentRoute.value
 
-  const shownIds = () => wrapper.findAll('.v-img[title]').map(img => Number(img.attributes('title').split(' - ')[0]))
+  const shownIds = () => wrapper.findAll('.v-col[title]').map(tile => Number(tile.attributes('title').split(' - ')[0]))
   const searchBox = () => wrapper.find('#search-input').element.value
   const lastSearch = () => getItems.mock.lastCall[2]
 
@@ -67,7 +67,7 @@ describe('Filtering the list by a tag of an item', () => {
   }
 
   const openItem = async (id) => {
-    const tile = wrapper.find(`.v-img[title^="${id} -"]`)
+    const tile = wrapper.find(`.v-col[title^="${id} -"]`)
     await tile.find('.mdi-magnify').trigger('click')
     await vi.waitFor(() => expect(currentRoute().path).toBe(`/dataset/${DATASET.name}/item/${id}`))
     await vi.waitFor(() => expect(wrapper.find('h2').text()).toBe(`photo-${id}.jpg`))
