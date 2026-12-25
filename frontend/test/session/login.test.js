@@ -44,14 +44,18 @@ describe('Login page', () => {
     vi.restoreAllMocks()
   })
 
-  it('asks for both fields and sends nothing when one is missing', async () => {
+  it.each([
+    ['password', 'alice', ''],
+    ['username', '', 'secret']
+  ])('asks for both fields and sends nothing when the %s is missing', async (_field, username, password) => {
     await mountLogin()
 
-    await fillAndSubmit('alice', '')
+    await fillAndSubmit(username, password)
 
     expect(wrapper.text()).toContain('Please enter both username and password.')
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
   it('logs in with one request, keeps the session and opens the default dataset', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, {
       token: 'h.e30.s',
