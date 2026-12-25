@@ -5,8 +5,11 @@ Application with a Spring Boot backend, CLI, and Vue 3 frontend.
 
 ## Build the project
 
+There is no root Maven build: the backend and the CLI are built separately, as CI does.
+
 ```bash
-mvn clean install
+mvn clean install -f backend/pom.xml
+mvn clean install -f cli/pom.xml
 ```
 
 ## Run application
