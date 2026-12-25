@@ -9,7 +9,7 @@ export default defineNuxtPlugin(() => {
   window.dispatchEvent(new CustomEvent('pwa-sw-register-called'))
   registerSW({
     immediate: true,
-    onRegistered (reg) {
+    onRegisteredSW (_url, reg) {
       console.log('[pwa] Service worker registered', reg)
       window.dispatchEvent(new CustomEvent('pwa-sw-registered', { detail: { scope: reg?.scope } }))
     },
