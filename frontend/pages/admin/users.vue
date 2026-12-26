@@ -142,6 +142,7 @@
       color="orange-darken-4"
       confirm-text="OK"
       confirm-color="error"
+      variant="text"
       :loading="deleting"
       @confirm="deleteUser"
     />
