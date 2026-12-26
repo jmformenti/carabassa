@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TagInfoServiceImpl implements TagInfoService {
@@ -17,11 +18,13 @@ public class TagInfoServiceImpl implements TagInfoService {
     private TagInfoIndexer tagInfoIndexer;
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public TagInfo create(TagInfo tagInfo) throws EntityExistsException {
         return tagInfoIndexer.create(tagInfo);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public TagInfo update(Long tagInfoId, TagInfo tagInfo)
             throws EntityNotFoundException, EntityExistsException {
         tagInfo.setId(tagInfoId);
@@ -29,6 +32,7 @@ public class TagInfoServiceImpl implements TagInfoService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long tagInfoId) throws EntityNotFoundException {
         tagInfoIndexer.delete(tagInfoId);
     }

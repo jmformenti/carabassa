@@ -1,6 +1,5 @@
 package org.atypical.carabassa.indexer.rdbms.repository;
 
-import org.atypical.carabassa.core.model.Dataset;
 import org.atypical.carabassa.core.model.IndexedItem;
 import org.atypical.carabassa.indexer.rdbms.entity.IndexedItemEntity;
 import org.springframework.data.domain.Page;
@@ -15,9 +14,6 @@ import java.util.Optional;
 @Repository
 public interface IndexedItemRepository
         extends JpaRepository<IndexedItemEntity, Long>, JpaSpecificationExecutor<IndexedItemEntity> {
-
-    @Query("from IndexedItemEntity i where i.dataset=:dataset")
-    Page<IndexedItem> findItems(Dataset dataset, Pageable pageable);
 
     @Query("select i.id, t from IndexedItemEntity i join i.tags t " +
             "where i.dataset.id=:datasetId and t.name=:tagName")

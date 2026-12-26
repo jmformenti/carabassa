@@ -54,8 +54,6 @@ public interface DatasetService {
 
     IndexedItem findItemByHash(Dataset dataset, String hash) throws EntityNotFoundException;
 
-    Tag findItemTagById(Dataset dataset, Long itemId, Long tagId) throws EntityNotFoundException;
-
     StoredItem getStoredItem(Dataset dataset, IndexedItem item) throws IOException, EntityNotFoundException;
 
     StoredItemThumbnail getStoredItemThumbnail(Dataset dataset, IndexedItem item)
