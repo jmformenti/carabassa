@@ -1,10 +1,28 @@
 package org.atypical.carabassa.web;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Stream;
 
+import javax.imageio.ImageIO;
+
+import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
+import static org.assertj.core.api.Assertions.assertThat;
 import org.atypical.carabassa.core.service.DatasetService;
 import org.atypical.carabassa.restapi.representation.model.DatasetEditableRepresentation;
 import org.atypical.carabassa.restapi.representation.model.DatasetEntityRepresentation;
@@ -16,6 +34,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.startsWith;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -23,14 +42,17 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.RequestBuilder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -59,12 +81,24 @@ public class DatasetControllerIT {
     private final static Long TAG_ID = 3L;
     private final static String TAG_NAME = "tag_name";
     private final static String TAG_VALUE = "tag_value";
+    // where the photo of the tests is, in the folder of its dataset
+    private final static String PHOTO_DIR = "image/archived/2005/01/17/";
+    private final static String SMALL_WEBP = "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA";
 
     @Autowired
     private MockMvc mvc;
 
     @Autowired
     private DatasetService datasetService;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Value("${carabassa.repodir}")
+    private Path repoDir;
+
+    @Value("${carabassa.tempdir}")
+    private Path tempDir;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -112,6 +146,31 @@ public class DatasetControllerIT {
                 .andExpect(status().isBadRequest()) //
                 .andExpect(jsonPath("$.message").value("name: Dataset name cannot be empty")) //
                 .andDo(log());
+    }
+
+    @Test
+    void createWhenItsFolderExists() throws Exception {
+        Files.createDirectories(repoDir.resolve("dataset").resolve(DATASET_NAME));
+
+        mvc.perform(post("/api/dataset") //
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"" + DATASET_NAME + "\"}")) //
+                .andExpect(status().isConflict());
+
+        mvc.perform(get("/api/dataset/name/{datasetName}", DATASET_NAME)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteAllOrNothing() throws Exception {
+        // Given
+        Integer datasetId = createDataset();
+        Integer itemId = addItem(datasetId, FILE_NAME);
+
+        // When / Then
+        checkAllOrNothing(datasetId, delete("/api/dataset/{datasetId}", datasetId),
+                "dataset/.deleted-" + datasetId + "/file", itemId);
+
+        mvc.perform(get("/api/dataset/{datasetId}", datasetId)).andExpect(status().isNotFound());
+        assertThat(files()).isEmpty();
     }
 
     @Test
@@ -259,6 +318,21 @@ public class DatasetControllerIT {
                 .andExpect(status().isOk()) //
                 .andExpect(jsonPath("$.name", is(DATASET_NAME))) //
                 .andExpect(jsonPath("$.description", is(DATASET_DESC)));
+    }
+
+    @Test
+    void updateAllOrNothing() throws Exception {
+        // Given
+        Integer datasetId = createDataset();
+        Integer itemId = addItem(datasetId, FILE_NAME);
+
+        // When / Then
+        checkAllOrNothing(datasetId, put("/api/dataset/{datasetId}", datasetId) //
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"new_name\"}"), //
+                "dataset/new_name/file", itemId);
+
+        mvc.perform(get("/api/dataset/{datasetId}", datasetId)).andExpect(jsonPath("$.name", is("new_name")));
+        checkContent(datasetId, itemId, getItemContent(FILE_NAME));
     }
 
     @Test
@@ -425,6 +499,69 @@ public class DatasetControllerIT {
     }
 
     @Test
+    void findItemThumbnailEmpty() throws Exception {
+        // Given
+        Integer datasetId = createDataset();
+        Integer itemId = addItem(datasetId, FILE_NAME);
+        Path thumbnail = photoPath("." + ITEM_HASH + "_thumb.jpg");
+        long size = Files.size(thumbnail);
+        Files.write(thumbnail, new byte[0]);
+
+        // When
+        findThumbnail(datasetId, itemId);
+
+        // Then
+        assertThat(size).isPositive();
+        assertThat(thumbnail).hasSize(size);
+    }
+
+    @Test
+    void findItemThumbnailTiff() throws Exception {
+        // Given
+        Integer datasetId = createDataset();
+        Integer itemId = addItem(datasetId, "red.tiff", "image/tiff", redImage("tiff"));
+
+        // When / Then
+        checkRed(findThumbnail(datasetId, itemId));
+    }
+
+    @Test
+    void findItemThumbnailShortVideo() throws Exception {
+        // Given: half a second
+        Integer datasetId = createDataset();
+        Integer itemId = addItem(datasetId, "red.mp4", "video/mp4", redVideo("0.5"));
+
+        // When / Then: the first image
+        checkRed(findThumbnail(datasetId, itemId));
+    }
+
+    @Test
+    void itemsWithoutThumbnail() throws Exception {
+        // Given: a photo that Java cannot read, and a video with only the first bytes
+        byte[] photo = Base64.getDecoder().decode(SMALL_WEBP);
+        byte[] video = "\0\0\0\30ftypisom\0\0\2\0isommp41".getBytes(StandardCharsets.ISO_8859_1);
+        Integer datasetId = createDataset();
+
+        // When
+        Integer photoId = addItem(datasetId, "photo.webp", "image/webp", photo);
+        Integer videoId = addItem(datasetId, "video.mp4", "video/mp4", video);
+
+        // Then: a generic image for each type
+        checkContent(datasetId, photoId, photo);
+        checkContent(datasetId, videoId, video);
+        BufferedImage photoThumbnail = findThumbnail(datasetId, photoId);
+        BufferedImage videoThumbnail = findThumbnail(datasetId, videoId);
+        assertThat(photoThumbnail.getRGB(10, 10)).isEqualTo(videoThumbnail.getRGB(10, 10));
+        assertThat(photoThumbnail.getRGB(90, 75)).isNotEqualTo(videoThumbnail.getRGB(90, 75));
+        assertThat(files().keySet()).noneMatch(file -> file.contains("_thumb"));
+
+        for (Integer itemId : List.of(photoId, videoId)) {
+            mvc.perform(delete("/api/dataset/{datasetId}/item/{itemId}", datasetId, itemId)) //
+                    .andExpect(status().isNoContent());
+        }
+    }
+
+    @Test
     void addItemOK() throws Exception {
         // Given
         Integer datasetId = createDataset();
@@ -468,6 +605,47 @@ public class DatasetControllerIT {
         mvc.perform(multipart("/api/dataset/{datasetId}/item", otherDatasetId).file(file)) //
                 .andExpect(status().isConflict()) //
                 .andExpect(jsonPath("$.message").value("Item hash=" + ITEM_HASH + " already exists"));
+    }
+
+    @Test
+    void addItemAllOrNothing() throws Exception {
+        // Given
+        Integer datasetId = createDataset();
+        MockMultipartFile file = new MockMultipartFile("file", FILE_NAME, "image/jpg", getItemContent(FILE_NAME));
+
+        // When / Then
+        checkAllOrNothing(datasetId, multipart("/api/dataset/{datasetId}/item", datasetId).file(file),
+                "dataset/" + DATASET_NAME + "/" + PHOTO_DIR + ITEM_HASH + ".jpg/file", null);
+
+        mvc.perform(get("/api/dataset/{datasetId}/item/exists/{hash}", datasetId, ITEM_HASH)).andExpect(status().isOk());
+        assertThat(photoPath(ITEM_HASH + ".jpg")).hasBinaryContent(getItemContent(FILE_NAME));
+    }
+
+    @Test
+    void addItemThatWasLeftByAnError() throws Exception {
+        // Given: its file is there, but the database does not have it
+        Integer datasetId = createDataset();
+        Files.createDirectories(photoPath(""));
+        Files.write(photoPath(ITEM_HASH + ".jpg"), getItemContent(FILE_NAME));
+
+        // When / Then
+        checkContent(datasetId, addItem(datasetId, FILE_NAME), getItemContent(FILE_NAME));
+    }
+
+    @Test
+    void addItemRejectedByTheDatabase() throws Exception {
+        // Given: a name that does not fit in its column
+        Integer datasetId = createDataset();
+        MockMultipartFile file = new MockMultipartFile("file", "a".repeat(300) + ".jpg", "image/jpg",
+                getItemContent(FILE_NAME));
+
+        // When
+        mvc.perform(multipart("/api/dataset/{datasetId}/item", datasetId).file(file)) //
+                .andExpect(status().isConflict());
+
+        // Then
+        assertThat(files()).isEmpty();
+        assertThat(tempDir).isEmptyDirectory();
     }
 
     @Test
@@ -520,6 +698,24 @@ public class DatasetControllerIT {
                 .andExpect(status().isBadRequest()) //
                 .andExpect(jsonPath("$.message").value("Error processing content image: File format could not be determined")) //
                 .andDo(log());
+    }
+
+    @Test
+    void addItemLeavesNoTemporaryFile() throws Exception {
+        // Given
+        Integer datasetId = createDataset();
+
+        // When / Then
+        addItem(datasetId, FILE_NAME);
+        assertThat(tempDir).isEmptyDirectory();
+
+        // When / Then: it exists, and it is not a photo
+        for (String name : List.of(FILE_NAME, "IMG_INVALID.jpg")) {
+            MockMultipartFile file = new MockMultipartFile("file", name, "image/jpg", getItemContent(name));
+            mvc.perform(multipart("/api/dataset/{datasetId}/item", datasetId).file(file)) //
+                    .andExpect(status().is4xxClientError());
+            assertThat(tempDir).isEmptyDirectory();
+        }
     }
 
     @Test
@@ -596,6 +792,20 @@ public class DatasetControllerIT {
     }
 
     @Test
+    void deleteItemAllOrNothing() throws Exception {
+        // Given
+        Integer datasetId = createDataset();
+        Integer itemId = addItem(datasetId, FILE_NAME);
+
+        // When / Then
+        checkAllOrNothing(datasetId, delete("/api/dataset/{datasetId}/item/{itemId}", datasetId, itemId),
+                "trash/" + DATASET_NAME, itemId);
+
+        mvc.perform(get("/api/dataset/{datasetId}/item/{itemId}", datasetId, itemId)).andExpect(status().isNotFound());
+        assertThat(files()).hasSize(3).allSatisfy((file, hash) -> assertThat(file).startsWith("trash/"));
+    }
+
+    @Test
     void deleteItemNotFound() throws Exception {
         // Given
         Integer datasetId = createDataset();
@@ -643,6 +853,43 @@ public class DatasetControllerIT {
         mvc.perform(put("/api/dataset/{datasetId}/item/{itemId}/reindex", datasetId, itemId)) //
                 .andExpect(status().isNoContent()) //
                 .andDo(log());
+    }
+
+    @Test
+    void reindexAllOrNothing() throws Exception {
+        // Given: another photo in its file, so the name of the file, which is its hash, has to change
+        Integer datasetId = createDataset();
+        Integer itemId = addItem(datasetId, FILE_NAME);
+        byte[] newContent = redImage("jpg");
+        String newHash = DigestUtils.md5Hex(newContent);
+        Files.write(photoPath(ITEM_HASH + ".jpg"), newContent);
+
+        // When / Then
+        checkAllOrNothing(datasetId, put("/api/dataset/{datasetId}/item/{itemId}/reindex", datasetId, itemId),
+                "dataset/" + DATASET_NAME + "/image/not_archived/" + newHash + ".jpg/file", itemId);
+
+        mvc.perform(get("/api/dataset/{datasetId}/item/{itemId}", datasetId, itemId)) //
+                .andExpect(jsonPath("$.hash", is(newHash)));
+        checkContent(datasetId, itemId, newContent);
+        checkRed(findThumbnail(datasetId, itemId));
+        assertThat(files().keySet()).hasSize(3).allMatch(file -> file.contains(newHash));
+    }
+
+    @Test
+    void reindexWhenOnlyTheExtensionChanges() throws Exception {
+        // Given: an earlier version gave another extension to these photos
+        Integer datasetId = createDataset();
+        Integer itemId = addItem(datasetId, FILE_NAME);
+        Map<String, String> files = files();
+        jdbcTemplate.update("update item set format = 'jpeg' where id = ?", itemId);
+        Files.move(photoPath(ITEM_HASH + ".jpg"), photoPath(ITEM_HASH + ".jpeg"));
+
+        // When
+        mvc.perform(put("/api/dataset/{datasetId}/item/{itemId}/reindex", datasetId, itemId)) //
+                .andExpect(status().isNoContent());
+
+        // Then: the photo has its new name, and the rest of its files are still there
+        assertThat(files()).hasSize(3).isEqualTo(files);
     }
 
     @Test
@@ -730,6 +977,109 @@ public class DatasetControllerIT {
                 .andExpect(jsonPath("$.path").value("/api/dataset/0/item/1/thumbnail"));
     }
 
+    /**
+     * The request fails while there is a file in its way, without changing anything: neither the files nor what the API
+     * answers. Without that file, it works.
+     */
+    private void checkAllOrNothing(Integer datasetId, RequestBuilder request, String fileInTheWay, Integer itemId)
+            throws Exception {
+        List<String> urls = new ArrayList<>(List.of("/api/dataset", "/api/dataset/" + datasetId + "/item?includeTags=true"));
+        if (itemId != null) {
+            urls.add("/api/dataset/" + datasetId + "/item/" + itemId);
+        }
+        List<String> answers = new ArrayList<>();
+        for (String url : urls) {
+            answers.add(mvc.perform(get(url)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        }
+        Map<String, String> files = files();
+        Path obstacle = repoDir.resolve(fileInTheWay);
+        Files.createDirectories(obstacle.getParent());
+        Files.createFile(obstacle);
+
+        mvc.perform(request) //
+                .andExpect(status().isInternalServerError()) //
+                .andExpect(jsonPath("$.message").value("Unexpected error"));
+
+        Files.delete(obstacle);
+        Files.delete(obstacle.getParent());
+        assertThat(files()).isEqualTo(files);
+        assertThat(tempDir).isEmptyDirectory();
+        for (int i = 0; i < urls.size(); i++) {
+            mvc.perform(get(urls.get(i))).andExpect(status().isOk()).andExpect(content().json(answers.get(i)));
+        }
+        if (itemId != null) {
+            mvc.perform(get("/api/dataset/{datasetId}/item/{itemId}/content", datasetId, itemId)).andExpect(status().isOk());
+        }
+
+        mvc.perform(request).andExpect(status().is2xxSuccessful());
+    }
+
+    /** The files of the repository, with their hash. */
+    private Map<String, String> files() throws IOException {
+        Map<String, String> files = new TreeMap<>();
+        if (Files.exists(repoDir)) {
+            try (Stream<Path> paths = Files.walk(repoDir)) {
+                for (Path path : paths.filter(Files::isRegularFile).toList()) {
+                    files.put(repoDir.relativize(path).toString(), DigestUtils.md5Hex(Files.readAllBytes(path)));
+                }
+            }
+        }
+        return files;
+    }
+
+    private Path photoPath(String fileName) {
+        return repoDir.resolve("dataset").resolve(DATASET_NAME).resolve(PHOTO_DIR).resolve(fileName);
+    }
+
+    private void checkContent(Integer datasetId, Integer itemId, byte[] expected) throws Exception {
+        mvc.perform(get("/api/dataset/{datasetId}/item/{itemId}/content", datasetId, itemId)) //
+                .andExpect(status().isOk()) //
+                .andExpect(content().bytes(expected));
+    }
+
+    private BufferedImage findThumbnail(Integer datasetId, Integer itemId) throws Exception {
+        MvcResult result = mvc.perform(get("/api/dataset/{datasetId}/item/{itemId}/thumbnail", datasetId, itemId)) //
+                .andExpect(status().isOk()) //
+                .andExpect(content().contentType("image/jpg")) //
+                .andReturn();
+        BufferedImage thumbnail = ImageIO.read(new ByteArrayInputStream(result.getResponse().getContentAsByteArray()));
+        assertThat(thumbnail).isNotNull();
+        return thumbnail;
+    }
+
+    private void checkRed(BufferedImage thumbnail) {
+        Color color = new Color(thumbnail.getRGB(10, 10));
+        assertThat(color.getRed()).isGreaterThan(200);
+        assertThat(color.getGreen()).isLessThan(50);
+    }
+
+    private byte[] redImage(String format) throws IOException {
+        BufferedImage image = new BufferedImage(40, 30, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        graphics.setColor(Color.RED);
+        graphics.fillRect(0, 0, 40, 30);
+        graphics.dispose();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        assertThat(ImageIO.write(image, format, out)).isTrue();
+        return out.toByteArray();
+    }
+
+    /** Skips the test where ffmpeg is not installed. */
+    private byte[] redVideo(String seconds) throws Exception {
+        Path video = Files.createTempFile("red", ".mp4");
+        try {
+            Process process = new ProcessBuilder("ffmpeg", "-y", "-f", "lavfi", "-i",
+                    "color=red:size=40x30:rate=10:duration=" + seconds, "-c:v", "mpeg4", video.toString())
+                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            assertThat(process.waitFor()).isZero();
+            return Files.readAllBytes(video);
+        } catch (IOException e) {
+            return Assumptions.abort("ffmpeg is not installed");
+        } finally {
+            Files.delete(video);
+        }
+    }
+
     private Integer createDataset() throws Exception {
         DatasetEntityRepresentation dataset = new DatasetEntityRepresentation(DATASET_NAME);
         dataset.setDescription(DATASET_DESC);
@@ -746,9 +1096,11 @@ public class DatasetControllerIT {
     }
 
     private Integer addItem(Integer datasetId, String itemName) throws Exception {
-        final byte[] FILE_CONTENT = getItemContent(FILE_NAME);
+        return addItem(datasetId, itemName, "image/jpg", getItemContent(FILE_NAME));
+    }
 
-        MockMultipartFile file = new MockMultipartFile("file", itemName, "image/jpg", FILE_CONTENT);
+    private Integer addItem(Integer datasetId, String itemName, String contentType, byte[] content) throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", itemName, contentType, content);
 
         MvcResult result = mvc.perform(multipart("/api/dataset/{datasetId}/item", datasetId).file(file)) //
                 .andExpect(status().isCreated()) //

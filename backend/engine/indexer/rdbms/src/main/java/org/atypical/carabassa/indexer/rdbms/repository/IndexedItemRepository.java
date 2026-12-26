@@ -5,16 +5,16 @@ import org.atypical.carabassa.core.model.IndexedItem;
 import org.atypical.carabassa.indexer.rdbms.entity.IndexedItemEntity;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.CrudRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 
 @Repository
 public interface IndexedItemRepository
-        extends CrudRepository<IndexedItemEntity, Long>, JpaSpecificationExecutor<IndexedItemEntity> {
+        extends JpaRepository<IndexedItemEntity, Long>, JpaSpecificationExecutor<IndexedItemEntity> {
 
     @Query("from IndexedItemEntity i where i.dataset=:dataset")
     Page<IndexedItem> findItems(Dataset dataset, Pageable pageable);

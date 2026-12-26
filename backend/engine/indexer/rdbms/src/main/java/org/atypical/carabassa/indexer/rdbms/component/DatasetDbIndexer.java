@@ -53,6 +53,10 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
 
+/**
+ * Every change is sent to the database before returning, so that what the database does not accept fails before the
+ * service touches any file.
+ */
 @Component
 @Transactional(rollbackOn = Exception.class)
 public class DatasetDbIndexer implements DatasetIndexer {
@@ -130,7 +134,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
         }
 
         item.getTags().add(tag);
-        save(dataset);
+        indexedItemRepository.flush();
 
         // recover persisted tag to return id
         item = findItemById(dataset, itemId);
@@ -171,11 +175,13 @@ public class DatasetDbIndexer implements DatasetIndexer {
     @Override
     public void delete(Dataset dataset) {
         datasetRepository.delete((DatasetEntity) dataset);
+        datasetRepository.flush();
     }
 
     @Override
     public void deleteAll() {
         datasetRepository.deleteAll();
+        datasetRepository.flush();
     }
 
     @Override
@@ -191,7 +197,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
         IndexedItem item = findItemById(dataset, itemId);
         Tag tag = findItemTagById(dataset, itemId, tagId);
         item.getTags().remove(tag);
-        save(dataset);
+        indexedItemRepository.flush();
     }
 
     @Override
@@ -267,7 +273,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
         item.getTags().removeIf(tag -> tag.getName().startsWith(Tagger.TAG_PREFIX));
         setMetaInfo(item, inputItem);
         item.setModification(Instant.now());
-        save(dataset);
+        indexedItemRepository.flush();
         return item;
     }
 
@@ -290,7 +296,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
     }
 
     private Dataset save(Dataset dataset) {
-        return datasetRepository.save((DatasetEntity) dataset);
+        return datasetRepository.saveAndFlush((DatasetEntity) dataset);
     }
 
     private Page<IndexedItem> findSortedItems(Dataset dataset, SearchCriteria searchCriteria, Pageable pageable) {
@@ -363,7 +369,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
         // Saves item in an efficient way to avoid problems with large sets performance
         // in hibernate
         indexedItem.setDataset(dataset);
-        indexedItem = indexedItemRepository.save((IndexedItemEntity) indexedItem);
+        indexedItem = indexedItemRepository.saveAndFlush((IndexedItemEntity) indexedItem);
         // detach dataset from session to force reload next time is readed
         em.detach(dataset);
         return indexedItem;
