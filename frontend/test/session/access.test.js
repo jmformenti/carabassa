@@ -17,6 +17,7 @@ describe('Page access', () => {
     const carabassa = useNuxtApp().$carabassa
     vi.spyOn(carabassa, 'getDatasets').mockResolvedValue([])
     vi.spyOn(carabassa, 'getUsers').mockResolvedValue([])
+    vi.spyOn(carabassa, 'getMyTokens').mockResolvedValue([])
   })
 
   afterEach(() => {

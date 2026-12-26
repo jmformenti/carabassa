@@ -52,6 +52,11 @@
             </v-btn>
           </div>
 
+          <PersonalTokens
+            v-if="authEnabled"
+            class="mt-10"
+          />
+
           <v-dialog
             v-model="dialog"
             max-width="460"
@@ -156,6 +161,7 @@ import { ref, watch, onMounted } from 'vue'
 import { useAuthStore } from '~/stores/auth'
 import { useNuxtApp } from '#app'
 
+const { authEnabled } = useRuntimeConfig().public
 const authStore = useAuthStore()
 const { $carabassa, $notification: notifier } = useNuxtApp()
 

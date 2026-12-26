@@ -309,4 +309,32 @@ export class CarabassaService {
       }
     )
   }
+
+  getMyTokens() {
+    return this.fetch(
+      `${this.apiBaseURL}/api/auth/me/tokens`,
+      { headers: this._headers() }
+    )
+  }
+
+  createMyToken(name) {
+    return this.fetch(
+      `${this.apiBaseURL}/api/auth/me/tokens`,
+      {
+        method: 'POST',
+        headers: this._headers(),
+        body: { name }
+      }
+    )
+  }
+
+  revokeMyToken(id) {
+    return this.fetch(
+      `${this.apiBaseURL}/api/auth/me/tokens/${id}`,
+      {
+        method: 'DELETE',
+        headers: this._headers()
+      }
+    )
+  }
 }

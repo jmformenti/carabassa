@@ -140,6 +140,7 @@ describe('Session expiry warning', () => {
     expiresAt = now.getTime() / 1000 + 120
     await logIn(tokenExpiringAt(expiresAt))
     vi.spyOn(useNuxtApp().$carabassa, 'getDatasets').mockResolvedValue([])
+    vi.spyOn(useNuxtApp().$carabassa, 'getMyTokens').mockResolvedValue([])
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     vi.setSystemTime(now)
     // mountSuspended waits on a timer of its own, so let due timers run

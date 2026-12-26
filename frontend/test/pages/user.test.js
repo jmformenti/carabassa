@@ -6,6 +6,9 @@ import { useAuthStore } from '~/stores/auth'
 
 const SESSION = { token: 'h.e30.s', username: 'alice', role: 'USER', defaultDataset: 'holidays' }
 const DATASETS = [{ id: 1, name: 'holidays' }, { id: 2, name: 'family' }]
+const SCRIPT = { id: 1, name: 'backup script', createdAt: '2026-01-05T10:00:00Z' }
+const AGENT = { id: 2, name: 'agent', createdAt: '2026-02-01T10:00:00Z' }
+const SECRET = 'cbs_kWn7mBq2ZxT4vYp9RsC1dFg6HjL8aQe3UoI5tEw0-_A'
 
 describe('Profile page', () => {
   let wrapper
@@ -18,7 +21,8 @@ describe('Profile page', () => {
   }
 
   const pageButton = (text) => wrapper.findAll('.v-btn').find(button => button.text() === text)
-  const shownDataset = () => wrapper.text().match(/Default dataset:\s*(.+)$/)[1].trim()
+  const shownDataset = () => wrapper.findAll('div').findLast(div => div.text().startsWith('Default dataset:'))
+    .find('.v-btn').text()
 
   const activeDialog = () => document.querySelector('.v-dialog.v-overlay--active')
   const dialogButton = (text) => [...(activeDialog()?.querySelectorAll('.v-btn') ?? [])]
@@ -72,6 +76,7 @@ describe('Profile page', () => {
     useAuthStore().setSession({ ...SESSION })
     document.querySelector('#awn-toast-container')?.remove()
     vi.spyOn(carabassa, 'getDatasets').mockResolvedValue(DATASETS)
+    vi.spyOn(carabassa, 'getMyTokens').mockResolvedValue([AGENT, SCRIPT])
   })
 
   afterEach(() => {
@@ -218,6 +223,190 @@ describe('Profile page', () => {
       await vi.waitFor(() => expect(toasts()).toContain('Dataset not found'))
       expect(shownDataset()).toBe('holidays')
       expect(storedSession()).toEqual(SESSION)
+    })
+  })
+
+  describe('personal tokens', () => {
+    const rows = () => wrapper.findAll('.v-list-item')
+    const names = () => rows().map(row => row.find('.v-list-item-title').text())
+    const shownToken = () => activeDialog().querySelector('textarea')?.value
+    // a field keeps its value out of the text of the page
+    const inThePage = (text) => document.body.innerHTML.includes(text)
+      || [...document.querySelectorAll('input, textarea')].some(field => field.value.includes(text))
+
+    const openNewDialog = async () => {
+      await pageButton('New token').trigger('click')
+      await vi.waitFor(() => expect(activeDialog()?.textContent).toContain('New Token'))
+    }
+
+    const createToken = async (name) => {
+      await openNewDialog()
+      type('Name', name)
+      await vi.waitFor(() => expect(dialogButton('Create').disabled).toBe(false))
+      dialogButton('Create').click()
+    }
+
+    const askToRevoke = async (name) => {
+      await rows()[names().indexOf(name)].find('.v-btn').trigger('click')
+      await vi.waitFor(() => expect(activeDialog()?.textContent).toContain('Revoke token'))
+    }
+
+    it('lists the name and the creation date of each one', async () => {
+      await mountPage()
+
+      const date = ({ createdAt }) => new Date(createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })
+      expect(names()).toEqual(['agent', 'backup script'])
+      expect(rows()[0].text()).toContain(`Created on ${date(AGENT)}`)
+      expect(rows()[1].text()).toContain(`Created on ${date(SCRIPT)}`)
+      expect(wrapper.text()).not.toContain('You have no tokens.')
+    })
+
+    it('says that there are none', async () => {
+      carabassa.getMyTokens.mockResolvedValue([])
+      await mountPage()
+
+      expect(wrapper.text()).toContain('You have no tokens.')
+      expect(rows()).toHaveLength(0)
+    })
+
+    it('shows the reason when they cannot be loaded', async () => {
+      carabassa.getMyTokens.mockRejectedValue(new Error('Unexpected error'))
+      await mountPage()
+
+      await vi.waitFor(() => expect(toasts()).toContain('Error loading tokens: Unexpected error'))
+      expect(wrapper.text()).not.toContain('You have no tokens.')
+    })
+
+    it('adds a new one to the list, and shows it until the dialog is closed', async () => {
+      const createMyToken = vi.spyOn(carabassa, 'createMyToken').mockResolvedValue({ ...AGENT, token: SECRET })
+      carabassa.getMyTokens.mockResolvedValueOnce([SCRIPT])
+      await mountPage()
+      expect(names()).toEqual(['backup script'])
+
+      await createToken(' agent ')
+
+      await vi.waitFor(() => expect(shownToken()).toBe(SECRET))
+      expect(createMyToken).toHaveBeenCalledTimes(1)
+      expect(createMyToken).toHaveBeenCalledWith('agent')
+      expect(activeDialog().textContent).toContain('Copy it now. You will not be able to see it again.')
+      await vi.waitFor(() => expect(names()).toEqual(['agent', 'backup script']))
+
+      document.querySelector('.v-overlay--active .v-overlay__scrim').click()
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await flushPromises()
+      expect(shownToken()).toBe(SECRET)
+
+      dialogButton('Close').click()
+      await vi.waitFor(() => expect(activeDialog()).toBeNull())
+      expect(inThePage(SECRET)).toBe(false)
+
+      await openNewDialog()
+      expect(fieldInput('Name').value).toBe('')
+      expect(shownToken()).toBeUndefined()
+      expect(inThePage(SECRET)).toBe(false)
+    })
+
+    it.each([
+      ['without a name', ' ', 'Name is required'],
+      ['with a name that is too long', 'a'.repeat(101), 'Name must be at most 100 characters']
+    ])('cannot create one %s', async (_case, name, reason) => {
+      const createMyToken = vi.spyOn(carabassa, 'createMyToken').mockResolvedValue({ ...AGENT, token: SECRET })
+      await mountPage()
+      await openNewDialog()
+
+      type('Name', name)
+
+      await vi.waitFor(() => expect(activeDialog().textContent).toContain(reason))
+      expect(dialogButton('Create').disabled).toBe(true)
+      dialogButton('Create').click()
+      await flushPromises()
+      expect(createMyToken).not.toHaveBeenCalled()
+    })
+
+    it('shows the reason and keeps the name when it cannot be created', async () => {
+      vi.spyOn(carabassa, 'createMyToken').mockRejectedValue(new Error('You already have a token with this name'))
+      await mountPage()
+
+      await createToken('agent')
+
+      await vi.waitFor(() => expect(toasts()).toContain('You already have a token with this name'))
+      expect(fieldInput('Name').value).toBe('agent')
+      expect(dialogButton('Create').disabled).toBe(false)
+    })
+
+    it('copies the new one', async () => {
+      vi.spyOn(carabassa, 'createMyToken').mockResolvedValue({ ...AGENT, token: SECRET })
+      const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+      await mountPage()
+      await createToken('agent')
+      await vi.waitFor(() => expect(shownToken()).toBe(SECRET))
+
+      dialogButton('Copy').click()
+
+      await vi.waitFor(() => expect(toasts()).toContain('Token copied'))
+      expect(writeText).toHaveBeenCalledWith(SECRET)
+    })
+
+    it.each([
+      ['refuses to copy it', () => vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'))],
+      ['has no clipboard', () => vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined)]
+    ])('says what to do when the browser %s', async (_case, breakClipboard) => {
+      vi.spyOn(carabassa, 'createMyToken').mockResolvedValue({ ...AGENT, token: SECRET })
+      breakClipboard()
+      await mountPage()
+      await createToken('agent')
+      await vi.waitFor(() => expect(shownToken()).toBe(SECRET))
+
+      dialogButton('Copy').click()
+
+      await vi.waitFor(() =>
+        expect(toasts()).toContain('Could not copy it. Select the text and copy it by hand.'))
+      expect(shownToken()).toBe(SECRET)
+    })
+
+    it('revokes one only after confirming', async () => {
+      const revokeMyToken = vi.spyOn(carabassa, 'revokeMyToken').mockResolvedValue()
+      await mountPage()
+
+      await askToRevoke('agent')
+      expect(activeDialog().textContent).toContain('The token agent will stop working at once.')
+      dialogButton('Cancel').click()
+      await vi.waitFor(() => expect(activeDialog()).toBeNull())
+      expect(revokeMyToken).not.toHaveBeenCalled()
+
+      await askToRevoke('agent')
+      carabassa.getMyTokens.mockResolvedValue([SCRIPT])
+      dialogButton('Revoke').click()
+
+      await vi.waitFor(() => expect(names()).toEqual(['backup script']))
+      expect(revokeMyToken).toHaveBeenCalledTimes(1)
+      expect(revokeMyToken).toHaveBeenCalledWith(AGENT.id)
+      expect(activeDialog()).toBeNull()
+    })
+
+    it('shows the reason when one cannot be revoked', async () => {
+      vi.spyOn(carabassa, 'revokeMyToken').mockRejectedValue(new Error('Token id=2 not found'))
+      await mountPage()
+
+      await askToRevoke('agent')
+      dialogButton('Revoke').click()
+
+      await vi.waitFor(() => expect(toasts()).toContain('Token id=2 not found'))
+      expect(names()).toEqual(['agent', 'backup script'])
+    })
+
+    it('has no tokens when the application has no authentication', async () => {
+      const settings = useRuntimeConfig().public
+      settings.authEnabled = false
+      try {
+        await mountPage()
+
+        expect(wrapper.text()).toContain('Default dataset:')
+        expect(wrapper.text()).not.toContain('Personal tokens')
+        expect(carabassa.getMyTokens).not.toHaveBeenCalled()
+      } finally {
+        settings.authEnabled = true
+      }
     })
   })
 })

@@ -35,6 +35,7 @@ describe('Default layout', () => {
     })
     vi.spyOn(carabassa, 'getTagInfos').mockResolvedValue([])
     vi.spyOn(carabassa, 'getItems').mockResolvedValue(emptyItemPage())
+    vi.spyOn(carabassa, 'getMyTokens').mockResolvedValue([])
   })
 
   afterEach(() => {
