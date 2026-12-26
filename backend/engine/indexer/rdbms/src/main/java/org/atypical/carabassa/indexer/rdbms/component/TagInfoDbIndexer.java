@@ -28,7 +28,7 @@ public class TagInfoDbIndexer implements TagInfoIndexer {
     private LocalizedMessage localizedMessage;
 
     @Override
-    public TagInfo create(TagInfo tagInfo) throws EntityExistsException {
+    public TagInfo create(TagInfo tagInfo) {
         if (tagInfo.getInternal() == null) {
             tagInfo.setInternal(false);
         }
@@ -51,7 +51,7 @@ public class TagInfoDbIndexer implements TagInfoIndexer {
     }
 
     @Override
-    public TagInfo update(TagInfo tagInfo) throws EntityNotFoundException, EntityExistsException {
+    public TagInfo update(TagInfo tagInfo) {
         if (tagInfo.getInternal() == null) {
             tagInfo.setInternal(false);
         }
@@ -91,7 +91,7 @@ public class TagInfoDbIndexer implements TagInfoIndexer {
     }
 
     @Override
-    public void delete(Long tagInfoId) throws EntityNotFoundException {
+    public void delete(Long tagInfoId) {
         TagInfoEntity existing = tagInfoRepository.findById(tagInfoId)
                 .orElseThrow(() -> new EntityNotFoundException(
                         localizedMessage.getText(TAG_INFO_ID_NOT_FOUND_MESSAGE_KEY, tagInfoId)));
@@ -99,7 +99,7 @@ public class TagInfoDbIndexer implements TagInfoIndexer {
     }
 
     @Override
-    public TagInfo findById(Long tagInfoId) throws EntityNotFoundException {
+    public TagInfo findById(Long tagInfoId) {
         return tagInfoRepository.findById(tagInfoId)
                 .orElseThrow(() -> new EntityNotFoundException(
                         localizedMessage.getText(TAG_INFO_ID_NOT_FOUND_MESSAGE_KEY, tagInfoId)));

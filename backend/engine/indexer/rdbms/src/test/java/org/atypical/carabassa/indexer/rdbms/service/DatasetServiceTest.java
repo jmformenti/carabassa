@@ -18,14 +18,19 @@ import org.atypical.carabassa.core.model.IndexedItem;
 import org.atypical.carabassa.core.model.SearchCriteria;
 import org.atypical.carabassa.core.model.StoredItem;
 import org.atypical.carabassa.core.model.Tag;
+import org.atypical.carabassa.core.model.TagInfo;
 import org.atypical.carabassa.core.model.enums.ItemType;
 import org.atypical.carabassa.core.model.enums.SearchOperator;
+import org.atypical.carabassa.core.model.enums.ValueType;
+import org.atypical.carabassa.core.model.impl.BoundingBoxImpl;
 import org.atypical.carabassa.core.model.impl.DatasetImpl;
 import org.atypical.carabassa.core.model.impl.SearchConditionImpl;
 import org.atypical.carabassa.core.model.impl.SearchCriteriaImpl;
 import org.atypical.carabassa.core.model.impl.TagImpl;
+import org.atypical.carabassa.core.model.impl.TagInfoImpl;
 import org.atypical.carabassa.core.search.SearchCriteriaParser;
 import org.atypical.carabassa.core.service.DatasetService;
+import org.atypical.carabassa.core.service.TagInfoService;
 import org.atypical.carabassa.indexer.rdbms.configuration.IndexerRdbmsConfiguration;
 import org.atypical.carabassa.indexer.rdbms.entity.BoundingBoxEntity;
 import org.atypical.carabassa.indexer.rdbms.entity.TagEntity;
@@ -70,6 +75,9 @@ public class DatasetServiceTest {
 
     @Autowired
     private DatasetService datasetService;
+
+    @Autowired
+    private TagInfoService tagInfoService;
 
     @Autowired
     private TestEntityManager entityManager;
@@ -1088,6 +1096,100 @@ public class DatasetServiceTest {
 
         // THEN
         assertNotNull(datasetService.findByName(DATASET_TEST_NEW_NAME));
+    }
+
+    @Test
+    void changeAndDeleteDatasetWithPlainObjects() throws IOException, EntityExistsException, EntityNotFoundException {
+        // GIVEN: a dataset with a photo, and the plain object that another module would make for it
+        Long datasetId = datasetService.create(new DatasetImpl("plain")).getId();
+        Dataset dataset = plainDataset(datasetId, "changed");
+        dataset.setDescription("new description");
+        addItems(dataset, 1);
+        entityManager.clear();
+
+        // WHEN & THEN
+        datasetService.update("plain", dataset);
+        entityManager.clear();
+        Dataset changedDataset = datasetService.findById(datasetId);
+        assertEquals("changed", changedDataset.getName());
+        assertEquals("new description", changedDataset.getDescription());
+        assertEquals(1, changedDataset.getItems().size());
+
+        // WHEN & THEN
+        entityManager.clear();
+        datasetService.delete(dataset);
+        assertThrows(EntityNotFoundException.class, () -> datasetService.findById(datasetId));
+        assertThrows(EntityNotFoundException.class, () -> datasetService.delete(dataset));
+    }
+
+    @Test
+    void itemsWithPlainObjects() throws IOException, EntityExistsException, EntityNotFoundException {
+        // GIVEN
+        Dataset dataset = plainDataset(datasetService.findByName(DATASET_TEST_NAME).getId(), DATASET_TEST_NAME);
+        Long itemId = addItems(dataset, 1).get(0);
+        String hash = datasetService.findItemById(dataset, itemId).getHash();
+        BoundingBox boundingBox = new BoundingBoxImpl(1, 2, 30, 40);
+
+        // WHEN: the text of the value is a number, because of the type that is asked for
+        Long tagId = datasetService.addItemTag(dataset, itemId, new TagImpl("person", "7", ValueType.LONG, boundingBox));
+        Long sameTagId = datasetService.addItemTag(dataset, itemId, new TagImpl("person", 7L));
+
+        // THEN
+        entityManager.clear();
+        assertEquals(tagId, sameTagId);
+        Tag tag = datasetService.findItemTagById(dataset, itemId, tagId);
+        assertEquals(ValueType.LONG, tag.getValueType());
+        assertEquals(7L, tag.getValue());
+        assertEquals("1 2 30 40", "%d %d %d %d".formatted(tag.getBoundingBox().getMinX(), tag.getBoundingBox().getMinY(),
+                tag.getBoundingBox().getWidth(), tag.getBoundingBox().getHeight()));
+
+        PageRequest page = PageRequest.of(0, 10);
+        assertEquals(itemId, datasetService.findItemByHash(dataset, hash).getId());
+        assertEquals(1, datasetService.findItems(dataset, page).getTotalElements());
+        assertEquals(1, datasetService.findItems(dataset, SearchCriteriaParser.parse("person:7"), page).getTotalElements());
+        assertEquals(1, datasetService.findItemTagsByName(dataset, "person", page).getTotalElements());
+        assertEquals(List.of("7"), datasetService.findDistinctValuesByTagName(dataset, "person", page).getContent());
+
+        // WHEN & THEN
+        datasetService.reindex(dataset, itemId);
+        datasetService.deleteItemTag(dataset, itemId, tagId);
+        entityManager.clear();
+        assertThrows(EntityNotFoundException.class, () -> datasetService.findItemTagById(dataset, itemId, tagId));
+        datasetService.deleteItem(dataset, itemId);
+        assertEquals(0, datasetService.findItems(dataset, page).getTotalElements());
+    }
+
+    @Test
+    void tagInfoWithPlainObjects() throws EntityExistsException, EntityNotFoundException {
+        // GIVEN
+        TagInfo tagInfo = new TagInfoImpl();
+        tagInfo.setTagName("rating");
+        tagInfo.setAlias("stars");
+        tagInfo.setType(ValueType.LONG);
+        Long tagInfoId = tagInfoService.create(tagInfo).getId();
+
+        // WHEN
+        TagInfo changedTagInfo = new TagInfoImpl();
+        changedTagInfo.setTagName("score");
+        changedTagInfo.setDescription("From 1 to 5");
+        changedTagInfo.setType(ValueType.DOUBLE);
+        tagInfoService.update(tagInfoId, changedTagInfo);
+
+        // THEN
+        entityManager.flush();
+        entityManager.clear();
+        TagInfo persistedTagInfo = tagInfoService.findById(tagInfoId);
+        assertEquals("score", persistedTagInfo.getTagName());
+        assertEquals("From 1 to 5", persistedTagInfo.getDescription());
+        assertNull(persistedTagInfo.getAlias());
+        assertEquals(ValueType.DOUBLE, persistedTagInfo.getType());
+        assertFalse(persistedTagInfo.getSortable());
+    }
+
+    private Dataset plainDataset(Long id, String name) {
+        Dataset dataset = new DatasetImpl(name);
+        dataset.setId(id);
+        return dataset;
     }
 
     private List<Long> addItems(Dataset dataset, int count) throws IOException, EntityExistsException {

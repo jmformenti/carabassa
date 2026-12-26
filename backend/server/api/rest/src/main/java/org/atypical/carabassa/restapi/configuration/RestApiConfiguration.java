@@ -15,7 +15,7 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 @Configuration
 @EnableSpringDataWebSupport(pageSerializationMode = PageSerializationMode.VIA_DTO)
 @EnableHypermediaSupport(type = HypermediaType.HAL)
-@ComponentScan(basePackages = { "org.atypical.carabassa.restapi.controller", "org.atypical.carabassa.restapi.mapper",
+@ComponentScan(basePackages = { "org.atypical.carabassa.restapi.controller", "org.atypical.carabassa.restapi.representation.mapper",
         "org.atypical.carabassa.restapi.representation.assembler" })
 @Import(LlmConfiguration.class)
 public class RestApiConfiguration {

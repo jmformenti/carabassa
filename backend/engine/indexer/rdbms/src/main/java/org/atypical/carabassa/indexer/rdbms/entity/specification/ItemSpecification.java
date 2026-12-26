@@ -8,6 +8,7 @@ import org.atypical.carabassa.core.model.enums.ItemType;
 import org.atypical.carabassa.core.model.enums.PeriodType;
 import org.atypical.carabassa.core.model.enums.SearchOperator;
 import org.atypical.carabassa.indexer.rdbms.entity.IndexedItemEntity;
+import org.atypical.carabassa.indexer.rdbms.entity.DatasetEntity_;
 import org.atypical.carabassa.indexer.rdbms.entity.IndexedItemEntity_;
 import org.atypical.carabassa.indexer.rdbms.entity.TagEntity;
 import org.atypical.carabassa.indexer.rdbms.entity.TagEntity_;
@@ -65,7 +66,7 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
         final List<Predicate> predicates = new ArrayList<>();
 
         if (this.dataset != null) {
-            predicates.add(builder.equal(root.get(IndexedItemEntity_.DATASET), this.dataset));
+            predicates.add(builder.equal(root.get(IndexedItemEntity_.DATASET).get(DatasetEntity_.ID), this.dataset.getId()));
         }
 
         for (SearchCondition condition : searchCriteria.getConditions()) {
