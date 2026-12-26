@@ -278,10 +278,11 @@ const confirmDelete = (item) => {
 }
 
 const deleteItem = async () => {
+  const item = itemToDelete.value
   try {
-    await $carabassa.deleteItem(itemToDelete.value)
+    await $carabassa.deleteItem(item)
     deleteDialog.value = false
-    remove([itemToDelete.value.id])
+    remove([item.id])
   } catch (err) {
     console.error('Error deleting item:', err)
     $notification.alert('Failed to delete item: ' + (err.message || 'Unknown error'))

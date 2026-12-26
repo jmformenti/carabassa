@@ -351,10 +351,8 @@ describe('Item list', () => {
       answer()
 
       // item 25 has moved to the first page, which was already loaded
-      await vi.waitFor(() => expect(shownIds()).toContain(30))
-      scrollToTheEnd()
-      await vi.waitFor(() => expect(shownIds().sort((a, b) => a - b)).toEqual(storedIds()))
-      expect(shownIds()).toHaveLength(29)
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(29))
+      expect(shownIds()).toEqual(storedIds())
     })
 
     it('goes on to the next page when one brings nothing new, as after many uploads of others', async () => {
@@ -516,6 +514,24 @@ describe('Item list', () => {
   })
 
   describe('deleting an item', () => {
+    it('takes out of the list the deleted item, although the user is asked about another one meanwhile', async () => {
+      const { deleteItem } = mockServer(makeItems(1, 3))
+      let answer
+      deleteItem.mockImplementationOnce(() => new Promise(resolve => { answer = resolve }))
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(3))
+      await deleteFromTheList(1)
+      activeDialogButton('Cancel').click()
+      await vi.waitFor(() => expect(activeOverlay()).toBeNull())
+      await tile(2).find('.mdi-delete').trigger('click')
+      await vi.waitFor(() => expect(activeDialogButton('Delete')).toBeTruthy())
+
+      answer()
+
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(2))
+      expect(shownIds()).toEqual([2, 3])
+    })
+
     const openDeleteDialog = async () => {
       vi.spyOn(carabassa, 'getItems').mockResolvedValue(itemPage(makeItems(1, 3), 3))
       await mountDataset()

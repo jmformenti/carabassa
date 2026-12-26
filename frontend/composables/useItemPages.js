@@ -34,14 +34,15 @@ export const useItemPages = (load, initialList = {}) => {
     const list = currentList
     loading.value = true
     try {
-      let hasNewItems
+      let hasNewItems = false
       do {
         const timesRemovedBefore = timesRemoved
         const data = await load(nextPage.value, PAGE_SIZE)
         if (list !== currentList) return
+        // something was removed meanwhile, and others may have moved to an earlier page
+        if (timesRemoved !== timesRemovedBefore) continue
         hasNewItems = addPage(data)
-        // if something was removed meanwhile, others may have moved to an earlier page
-        if (timesRemoved === timesRemovedBefore) nextPage.value++
+        nextPage.value++
       } while (!hasNewItems && hasMore.value)
     } catch (err) {
       if (list === currentList) throw err
@@ -90,7 +91,7 @@ export const useItemPages = (load, initialList = {}) => {
     const previousLength = items.value.length
     items.value = items.value.filter(item => !ids.includes(item.id))
     totalItems.value -= previousLength - items.value.length
-    // the items that come after them are now in an earlier page
+    // the items that come after them can now be in an earlier page
     timesRemoved++
     nextPage.value = Math.min(nextPage.value, Math.floor(items.value.length / PAGE_SIZE))
   }

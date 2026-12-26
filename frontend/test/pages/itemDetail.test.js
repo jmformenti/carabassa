@@ -512,6 +512,30 @@ describe('Item detail page', () => {
       expect(deleteItemTag).toHaveBeenCalledWith(expect.objectContaining({ id: 6 }), 12)
     })
 
+    it('shows the last tags, although the answer from before the deletion arrives later', async () => {
+      const getItem = await mountWithItem()
+      const added = { id: 14, name: 'distance', value: 'far' }
+      let answer
+      getItem.mockResolvedValue(makeItem([BASE_TAGS[0], added]))
+      getItem.mockImplementationOnce(() => new Promise(resolve => { answer = resolve }))
+      vi.spyOn(carabassa, 'addItemTag').mockResolvedValue({ id: 14 })
+      vi.spyOn(carabassa, 'deleteItemTag').mockResolvedValue()
+      await openAddTagDialog()
+      await typeInto('Name', 'distance')
+      await typeInto('Value', 'far')
+      dialogButton('Save').click()
+      await vi.waitFor(() => expect(answer).toBeTruthy())
+      await vi.waitFor(() => expect(activeDialog()).toBeUndefined())
+      await openDeleteTagDialog()
+      dialogButton('Delete').click()
+      await vi.waitFor(() => expect(tagChips()).toEqual(['km: 42', 'distance: far']))
+
+      answer(makeItem([...BASE_TAGS, added]))
+
+      await flushPromises()
+      expect(tagChips()).toEqual(['km: 42', 'distance: far'])
+    })
+
     it('asks for the values of that tag again, as it may no longer have them', async () => {
       const getItem = await mountWithItem()
       getItem.mockResolvedValue(makeItem([BASE_TAGS[0], BASE_TAGS[2]]))

@@ -177,11 +177,16 @@ const tagsWithBox = computed(() => shownTags.value
 const getTagDisplayName = (tagName) =>
   tagInfos.value.find(tagInfo => tagInfo.tagName === tagName)?.alias || tagName
 
+let lastFetch = 0
+
 const fetchItem = async () => {
+  const fetchNumber = ++lastFetch
   error.value = null
   try {
     datasetStore.dataset = await $carabassa.getDatasetByName(route.params.name)
-    item.value = await $carabassa.getItem({ id: route.params.id, datasetId: datasetStore.dataset.id })
+    const fetchedItem = await $carabassa.getItem({ id: route.params.id, datasetId: datasetStore.dataset.id })
+    // its tags can change while it is being read: only the last answer has them all
+    if (fetchNumber === lastFetch) item.value = fetchedItem
   } catch (err) {
     console.error('Error fetching item details:', err)
     error.value = 'Failed to load item details.'
