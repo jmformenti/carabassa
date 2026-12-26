@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 
 import org.atypical.carabassa.core.exception.EntityExistsException;
 import org.atypical.carabassa.core.exception.EntityNotFoundException;
+import org.atypical.carabassa.core.exception.OperationNotAllowedException;
 import org.springframework.context.MessageSource;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -46,8 +47,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return answer(ex, HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(EntityExistsException.class)
-    public ResponseEntity<Object> handleExists(EntityExistsException ex, WebRequest request) {
+    @ExceptionHandler({ EntityExistsException.class, OperationNotAllowedException.class })
+    public ResponseEntity<Object> handleConflict(RuntimeException ex, WebRequest request) {
         return answer(ex, HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
