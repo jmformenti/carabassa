@@ -68,7 +68,7 @@ These rules are checked: a change that breaks one fails in `mvn test` or in `yar
 ### Backend
 In `backend/server/boot/src/test/java/org/atypical/carabassa/web/ArchitectureTest.java`:
 
-- `core` has the rules of the application and uses no other module. The indexer (database), the storage (files), the LLM and the security only use `core`, and the first two do not use its services: the services use them.
+- `core` has the rules of the application and uses no other module. The indexer (database), the storage (files), the LLM, the security and the MCP server only use `core`, and the first two do not use its services: the services use them.
 - Only the start of the application (`server/boot`) knows the indexer and the storage, so each one can be replaced. The REST API does not use them.
 - Only the indexer and the security use JPA, and controllers do not use repositories.
 - Only services have `@Transactional`, and it is the one of Spring.
@@ -87,7 +87,15 @@ In `frontend/eslint.config.mjs`:
 
 ## MCP Server
 
-The `mcp-server/` directory contains an MCP (Model Context Protocol) server that exposes the Carabassa REST API as tools for AI agents.
+AI agents use Carabassa through MCP (Model Context Protocol). There are two servers, until the one of the backend has all the tools:
+
+### In the backend
+At `/mcp`, in the module `backend/server/api/mcp`. For now it has the tools that read datasets. `docs/mcp.md` says how to connect an agent, with a personal token.
+
+A tool is a method with `@McpTool` that calls the services of `core`. `ToolInterceptor` goes around all of them: it decides what the agent reads when one fails, so a tool only throws the exception.
+
+### In Python
+The `mcp-server/` directory exposes the REST API as tools.
 
 - **Capabilities:** query datasets, list/search/get items and tags, upload files, manage tag metadata.
 - **Interfaces:** stdio transport (MCP protocol); configured via `CARABASSA_BASE_URL` and `CARABASSA_WRITE_ENABLED` environment variables.
@@ -95,7 +103,8 @@ The `mcp-server/` directory contains an MCP (Model Context Protocol) server that
 
 ## Important notes
 
-- When the REST API changes (new endpoints, modified request/response fields, removed operations), update both:
+- When the REST API changes (new endpoints, modified request/response fields, removed operations), update:
+  - `backend/server/api/mcp` — the tools of the backend that give the same data
   - `mcp-server/carabassa_mcp/server.py` — MCP tools that wrap the API
   - `cli/` — the Carabassa CLI client
 - Yarn does not add package versions published less than 3 days ago, and packages cannot run install scripts (`frontend/.yarnrc.yml`). For an urgent security fix, skip the wait once with `YARN_NPM_MINIMAL_AGE_GATE=0 yarn up <package>`, and say so in the pull request.

@@ -14,6 +14,11 @@
     <dependencies>
         <dependency>
             <groupId>org.atypical.carabassa.server.api</groupId>
+            <artifactId>carabassa-api-mcp</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.atypical.carabassa.server.api</groupId>
             <artifactId>carabassa-api-rest</artifactId>
             <version>${project.version}</version>
         </dependency>

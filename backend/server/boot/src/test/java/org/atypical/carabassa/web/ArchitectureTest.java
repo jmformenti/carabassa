@@ -36,6 +36,7 @@ public class ArchitectureTest {
     private static final String STORAGE = BACKEND + ".storage..";
     private static final String LLM = BACKEND + ".engine.llm..";
     private static final String SECURITY = BACKEND + ".security..";
+    private static final String MCP = BACKEND + ".mcp..";
     /** It puts the modules together. */
     private static final String START = BACKEND + ".web..";
 
@@ -57,7 +58,7 @@ public class ArchitectureTest {
     /** A rule that forbids a package that does not exist never fails. */
     @ParameterizedTest
     @ValueSource(strings = {
-            CORE, CORE_SERVICES, INDEXER, STORAGE, LLM, SECURITY, START, CONTROLLERS, SERVICES, REPOSITORIES
+            CORE, CORE_SERVICES, INDEXER, STORAGE, LLM, SECURITY, MCP, START, CONTROLLERS, SERVICES, REPOSITORIES
     })
     public void packagesOfTheRulesExist(String packages) {
         assertThat(CLASSES.that(resideInAPackage(packages))).as("classes in " + packages).isNotEmpty();
@@ -69,7 +70,7 @@ public class ArchitectureTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {INDEXER, STORAGE, LLM, SECURITY})
+    @ValueSource(strings = {INDEXER, STORAGE, LLM, SECURITY, MCP})
     public void otherModulesOnlyUseCore(String module) {
         onlyUses(module, CORE).check(CLASSES);
     }
