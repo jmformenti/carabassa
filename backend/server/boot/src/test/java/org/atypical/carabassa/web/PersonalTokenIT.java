@@ -1,6 +1,7 @@
 package org.atypical.carabassa.web;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -173,6 +174,19 @@ public class PersonalTokenIT {
     }
 
     @Test
+    public void mcpServerNeedsATokenOrASession() throws Exception {
+        String token = createToken("admin", "agent");
+
+        mvc.perform(listOfTools()).andExpect(status().isUnauthorized());
+        token("wrong", listOfTools()).andExpect(status().isUnauthorized());
+        token(token + "x", listOfTools()).andExpect(status().isUnauthorized());
+        token(token, listOfTools()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.tools[*].name", hasItem("list_datasets")));
+        session("admin", listOfTools()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.tools[*].name", hasItem("list_datasets")));
+    }
+
+    @Test
     public void tokenOfADisabledOrDeletedUser() throws Exception {
         Integer id = createUser("anna");
         String token = createToken("anna", "agent");
@@ -236,6 +250,11 @@ public class PersonalTokenIT {
         create("admin", "agent").andExpect(status().isConflict())
                 .andExpect(message("You already have a token with this name"));
         create("anna", "agent").andExpect(status().isCreated());
+    }
+
+    private AbstractMockHttpServletRequestBuilder<?> listOfTools() {
+        return json(post("/mcp"), "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}")
+                .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM);
     }
 
     private String createToken(String username, String name) throws Exception {

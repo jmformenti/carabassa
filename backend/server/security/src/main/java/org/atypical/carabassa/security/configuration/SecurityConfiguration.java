@@ -63,10 +63,11 @@ public class SecurityConfiguration {
                 .requestMatchers("/h2/**").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers("/api/auth/**").hasAuthority(UserDetailsServiceImpl.SESSION)
-                // what a personal token can do: read, and ask
+                // what a personal token can do: read, ask, and use the tools of the MCP server
                 .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
                 .requestMatchers(HttpMethod.HEAD, "/api/**").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/dataset/*/ask").authenticated()
+                .requestMatchers("/mcp").authenticated()
                 .anyRequest().hasAuthority(UserDetailsServiceImpl.SESSION)
             )
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
