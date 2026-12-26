@@ -1,6 +1,5 @@
 package org.atypical.carabassa.web;
 
-import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
@@ -152,8 +151,9 @@ public class PersonalTokenIT {
         // it is the user who reads
         token(token, get("/api/user/favorite")).andExpect(status().isOk())
                 .andExpect(jsonPath("$._embedded.itemRepresentationList[*].id").value(itemId));
+        // the request arrives, but the tests have no language model
         token(token, json(post(DATASET_URL + "/" + datasetId + "/ask"), "{\"question\":\"photos of 2017\"}"))
-                .andExpect(status().is(allOf(not(401), not(403))));
+                .andExpect(status().isServiceUnavailable());
     }
 
     @Test
