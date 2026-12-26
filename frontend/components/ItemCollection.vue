@@ -74,37 +74,16 @@
           :items="items"
           :searched="searched"
           :loading="loading"
+          :left-items="leftItems"
+          :more-failed="moreFailed"
           :selectable="true"
           :selected-items="selectedIds"
-          @select="expandItem"
+          @select="viewItem"
           @toggle-select="toggleSelect"
           @delete="confirmDelete"
           @toggle-favorite="onToggleFavorite"
+          @retry="loadMore"
         />
-
-        <v-row>
-          <v-col>
-            <div
-              v-if="moreFailed"
-              class="text-body-medium text-center mt-4"
-            >
-              Could not load more items.
-              <v-btn
-                variant="text"
-                color="orange-darken-2"
-                @click="loadMore"
-              >
-                Retry
-              </v-btn>
-            </div>
-            <div
-              v-else-if="leftItems > 0"
-              class="text-body-medium text-center mt-4"
-            >
-              {{ leftItems }} items left
-            </div>
-          </v-col>
-        </v-row>
       </div>
 
       <div
@@ -121,13 +100,12 @@
     </v-container>
 
     <ItemDetailOverlay
-      v-model="overlay"
-      :item="selectedItem"
+      v-model="isViewerOpen"
+      :item="viewedItem"
       :has-previous="hasPrevious"
       :has-next="hasNext"
-      @previous="previousImage"
-      @next="nextImage"
-      @delete="confirmDelete"
+      @previous="viewPrevious"
+      @next="viewNext"
     />
 
     <ImportDialog
@@ -136,56 +114,22 @@
       @imported="getItems"
     />
 
-    <v-dialog
+    <ConfirmDialog
       v-model="deleteDialog"
-      max-width="400"
+      title="Delete item"
+      @confirm="deleteItem"
     >
-      <v-card>
-        <v-card-title>Delete item</v-card-title>
-        <v-card-text>Are you sure you want to delete this item?</v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn
-            color="orange-darken-2"
-            @click="deleteDialog = false"
-          >
-            Cancel
-          </v-btn>
-          <v-btn
-            color="orange-darken-2"
-            @click="deleteItem"
-          >
-            Delete
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+      Are you sure you want to delete this item?
+    </ConfirmDialog>
 
-    <v-dialog
+    <ConfirmDialog
       v-model="bulkDeleteDialog"
-      max-width="400"
+      title="Delete items"
+      :loading="deletingBulk"
+      @confirm="deleteSelectedItems"
     >
-      <v-card>
-        <v-card-title>Delete items</v-card-title>
-        <v-card-text>Are you sure you want to delete {{ selectedItems.length }} selected items?</v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn
-            color="orange-darken-2"
-            @click="bulkDeleteDialog = false"
-          >
-            Cancel
-          </v-btn>
-          <v-btn
-            color="orange-darken-2"
-            :loading="deletingBulk"
-            @click="deleteSelectedItems"
-          >
-            Delete
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+      Are you sure you want to delete {{ selectedItems.length }} selected items?
+    </ConfirmDialog>
   </div>
 </template>
 
@@ -246,15 +190,13 @@ const initialState = isSameList
     isFavorites: !!props.favorites,
     items: [],
     totalItems: 0,
+    searched: false,
     searchString: effectiveSearch.value,
-    scrollPosition: 0,
-    searched: false
+    scrollPosition: 0
   }
 
 const searchString = ref(initialState.searchString)
-const searched = ref(initialState.searched)
-const overlay = ref(false)
-const selectedItem = ref(null)
+const itemToDelete = ref(null)
 const deleteDialog = ref(false)
 const selectedSortField = ref('')
 const selectedSortDirection = ref('')
@@ -271,29 +213,30 @@ const showNoDatasetMessage = computed(() => datasetStore.datasetsLoaded && !hasD
 
 const combinedSort = computed(() => `${selectedSortField.value},${selectedSortDirection.value}`)
 
-const { items, totalItems, loading, moreFailed, leftItems, hasMore, clear, reload, loadMore, remove } = useItemPages(
+const {
+  items, totalItems, searched, loading, moreFailed, leftItems, hasMore, clear, reload, loadMore, remove
+} = useItemPages(
   (page, size) => props.favorites
     ? $carabassa.getFavorites(page, size, combinedSort.value)
     : $carabassa.getItems(page, size, effectiveSearch.value, combinedSort.value),
   initialState
 )
 
+const {
+  isViewerOpen, viewedItem, hasPrevious, hasNext, viewItem, viewPrevious, viewNext
+} = useItemViewer({ items, hasMore, loadMore })
+
 // Only the items of the list, although others were selected in a previous search
 const selectedItems = computed(() => items.value.filter(item => selectedIds.value.includes(item.id)))
 
-const selectedIndex = computed(() => items.value.indexOf(selectedItem.value))
-const hasPrevious = computed(() => selectedIndex.value > 0)
-const hasNext = computed(() => selectedIndex.value < items.value.length - 1 || hasMore.value)
-
 const getItems = async () => {
   searchError.value = null
-  searched.value = false
   if (!hasDataset.value) {
     clear()
     return
   }
   try {
-    if (await reload()) searched.value = true
+    await reload()
   } catch (err) {
     searchError.value = err.data?.message || 'An error occurred while searching.'
     console.error(err)
@@ -329,49 +272,16 @@ const search = async () => {
   if (isSameSearch) getItems()
 }
 
-const expandItem = (item) => {
-  selectedItem.value = item
-  overlay.value = true
-  window.addEventListener('keydown', handleKeyDown)
-}
-
-const previousImage = () => {
-  if (selectedIndex.value > 0) {
-    selectedItem.value = items.value[selectedIndex.value - 1]
-  }
-}
-
-const nextImage = async () => {
-  if (selectedIndex.value < items.value.length - 1) {
-    selectedItem.value = items.value[selectedIndex.value + 1]
-  } else if (hasMore.value) {
-    await loadMore()
-    if (items.value.length > selectedIndex.value + 1) {
-      selectedItem.value = items.value[selectedIndex.value + 1]
-    }
-  }
-}
-
-const handleKeyDown = (e) => {
-  if (!overlay.value) return
-  if (e.key === 'ArrowLeft') previousImage()
-  if (e.key === 'ArrowRight') nextImage()
-  if (e.key === 'Escape') overlay.value = false
-}
-
 const confirmDelete = (item) => {
-  selectedItem.value = item
+  itemToDelete.value = item
   deleteDialog.value = true
 }
 
 const deleteItem = async () => {
   try {
-    const itemId = selectedItem.value.id
-    await $carabassa.deleteItem(selectedItem.value)
+    await $carabassa.deleteItem(itemToDelete.value)
     deleteDialog.value = false
-    overlay.value = false
-    remove([itemId])
-    selectedItem.value = null
+    remove([itemToDelete.value.id])
   } catch (err) {
     console.error('Error deleting item:', err)
     $notification.alert('Failed to delete item: ' + (err.message || 'Unknown error'))
@@ -418,17 +328,6 @@ const deleteSelectedItems = async () => {
   }
 }
 
-const loadMoreAtTheEnd = () => {
-  const bottomOfWindow = Math.ceil(document.documentElement.scrollTop + window.innerHeight) >= document.documentElement.offsetHeight
-  if (bottomOfWindow && !moreFailed.value) loadMore()
-}
-
-// The end can still be in sight with the new items, and then there is nothing to scroll:
-// in a tall window, or when a page brings only a few
-watch([items, searched], () => {
-  if (searched.value) loadMoreAtTheEnd()
-}, { deep: 1, flush: 'post' })
-
 const applySortFromRoute = () => {
   const [field, direction] = effectiveSort.value.split(',')
   selectedSortField.value = field
@@ -437,8 +336,6 @@ const applySortFromRoute = () => {
 applySortFromRoute()
 
 onMounted(async () => {
-  window.onscroll = loadMoreAtTheEnd
-
   watch(() => datasetStore.datasetsLoaded, (loaded) => {
     if (loaded && !props.favorites) {
       selectDatasetFromRoute()
@@ -464,8 +361,6 @@ onUnmounted(() => {
   datasetStore.setListState({
     scrollPosition: window.pageYOffset || document.documentElement.scrollTop
   })
-  window.onscroll = null
-  window.removeEventListener('keydown', handleKeyDown)
 })
 
 const selectDatasetFromRoute = async () => {
@@ -490,10 +385,6 @@ watch([effectiveSearch, effectiveSort], ([newSearch]) => {
   }
   applySortFromRoute()
   getItems()
-})
-
-watch(overlay, (val) => {
-  if (!val) window.removeEventListener('keydown', handleKeyDown)
 })
 
 watch(() => datasetStore.dataset, (newVal) => {

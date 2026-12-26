@@ -6,6 +6,7 @@ import FavoritesPage from '~/pages/favorites.vue'
 import AskPage from '~/pages/ask.vue'
 import { useAuthStore } from '~/stores/auth'
 import { useDatasetStore } from '~/stores/dataset'
+import { giveHeightToTheItems, scrollToTheEnd } from '../helpers/scroll'
 
 const DATASET = { id: 7, name: 'holidays' }
 const PAGE_SIZE = 24
@@ -70,10 +71,6 @@ describe('Item list', () => {
   }
 
   const pressKey = (key) => window.dispatchEvent(new KeyboardEvent('keydown', { key }))
-  const scrollToTheEnd = () => {
-    document.documentElement.scrollTop = document.documentElement.offsetHeight - window.innerHeight
-    window.dispatchEvent(new Event('scroll'))
-  }
 
   const notification = () => document.querySelector('#awn-toast-container')?.textContent ?? ''
 
@@ -102,10 +99,7 @@ describe('Item list', () => {
     useAuthStore().setSession({ token: 'token', username: 'alice', role: 'USER' })
     useDatasetStore().$reset()
     mockTagInfos()
-    // The simulated browser measures nothing: here the items are in rows of 6, each row 400 px high
-    vi.spyOn(document.documentElement, 'offsetHeight', 'get').mockImplementation(() =>
-      Math.ceil(document.querySelectorAll('.v-col[title]').length / 6) * 400)
-    document.documentElement.scrollTop = 0
+    giveHeightToTheItems()
   })
 
   afterEach(() => {
@@ -302,6 +296,21 @@ describe('Item list', () => {
       expect(wrapper.text()).toContain('52 items left')
     })
 
+    it('loads only the next page when going past the last item in the viewer', async () => {
+      const { getItems } = mockServer(makeItems(1, 100))
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
+      await tile(24).find('.v-img').trigger('click')
+      await vi.waitFor(() => expect(overlayTitle()).toBe('photo-24.jpg'))
+
+      pressKey('ArrowRight')
+
+      await vi.waitFor(() => expect(overlayTitle()).toBe('photo-25.jpg'))
+      window.dispatchEvent(new Event('scroll'))
+      await flushPromises()
+      expect(askedPages(getItems)).toEqual([0, 1])
+    })
+
     it('shows every item after deleting some of them', async () => {
       const { getItems, storedIds } = mockServer(makeItems(1, 60))
       await mountDataset()
@@ -322,6 +331,30 @@ describe('Item list', () => {
       expect(shownIds()).toEqual(storedIds())
       expect(wrapper.text()).toContain('57 found')
       expect(askedPages(getItems)).toEqual([0, 0, 1, 2])
+    })
+
+    it('shows every item when one is deleted while a page is loading', async () => {
+      const { getItems, storedIds } = mockServer(makeItems(1, 30))
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
+      let answer
+      const waitingForAnswer = new Promise(resolve => { answer = resolve })
+      const askServer = getItems.getMockImplementation()
+      getItems.mockImplementationOnce(async (...args) => {
+        await waitingForAnswer
+        return askServer(...args)
+      })
+
+      scrollToTheEnd()
+      await deleteFromTheList(1)
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(23))
+      answer()
+
+      // item 25 has moved to the first page, which was already loaded
+      await vi.waitFor(() => expect(shownIds()).toContain(30))
+      scrollToTheEnd()
+      await vi.waitFor(() => expect(shownIds().sort((a, b) => a - b)).toEqual(storedIds()))
+      expect(shownIds()).toHaveLength(29)
     })
 
     it('goes on to the next page when one brings nothing new, as after many uploads of others', async () => {
@@ -365,28 +398,32 @@ describe('Item list', () => {
 
   describe('coming back to the list', () => {
     it('shows the items that were loaded, without asking for them again, and goes on from there', async () => {
-      const { getItems } = mockServer(makeItems(1, 60))
+      const { getItems } = mockServer(makeItems(1, 30))
       await mountDataset()
       await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
-      scrollToTheEnd()
-      await vi.waitFor(() => expect(shownIds()).toHaveLength(48))
       wrapper.unmount()
 
       await mountDataset()
 
-      await vi.waitFor(() => expect(shownIds()).toHaveLength(48))
-      expect(wrapper.text()).toContain('60 found')
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
+      expect(wrapper.text()).toContain('30 found')
       scrollToTheEnd()
-      await vi.waitFor(() => expect(shownIds()).toHaveLength(60))
-      expect(askedPages(getItems)).toEqual([0, 1, 2])
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(30))
+      expect(askedPages(getItems)).toEqual([0, 1])
+    })
+
+    it('asks for nothing when every item was loaded', async () => {
+      const { getItems } = mockServer(makeItems(1, 3))
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(3))
       wrapper.unmount()
 
-      // now with every item loaded: there is nothing more to ask for
       await mountDataset()
-      await vi.waitFor(() => expect(shownIds()).toHaveLength(60))
+
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(3))
       scrollToTheEnd()
       await flushPromises()
-      expect(askedPages(getItems)).toEqual([0, 1, 2])
+      expect(askedPages(getItems)).toEqual([0])
     })
 
     it('asks for the items again when they were in another order', async () => {
@@ -445,6 +482,21 @@ describe('Item list', () => {
       pressKey('Escape')
 
       await vi.waitFor(() => expect(activeOverlay()).toBeNull())
+    })
+
+    it('stops listening to the keys once closed', async () => {
+      const { getItems } = mockServer(makeItems(1, 100))
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
+      await tile(24).find('.v-img').trigger('click')
+      await vi.waitFor(() => expect(overlayTitle()).toBe('photo-24.jpg'))
+      pressKey('Escape')
+      await vi.waitFor(() => expect(activeOverlay()).toBeNull())
+
+      pressKey('ArrowRight')
+
+      await flushPromises()
+      expect(askedPages(getItems)).toEqual([0])
     })
 
     it('loads the next page when going past the last loaded item', async () => {

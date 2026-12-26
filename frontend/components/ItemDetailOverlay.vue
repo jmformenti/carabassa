@@ -89,7 +89,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update:modelValue', 'previous', 'next', 'delete'])
+const emit = defineEmits(['update:modelValue', 'previous', 'next'])
 
 const touchState = ref({
   active: false,

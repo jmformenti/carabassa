@@ -143,6 +143,25 @@
         />
       </v-col>
     </v-row>
+    <div
+      v-if="moreFailed"
+      class="text-body-medium text-center mt-4"
+    >
+      Could not load more items.
+      <v-btn
+        variant="text"
+        color="orange-darken-2"
+        @click="emit('retry')"
+      >
+        Retry
+      </v-btn>
+    </div>
+    <div
+      v-else-if="leftItems > 0"
+      class="text-body-medium text-center mt-4"
+    >
+      {{ leftItems }} items left
+    </div>
 
     <v-snackbar
       v-model="snackbar"
@@ -192,6 +211,14 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
+  leftItems: {
+    type: Number,
+    default: 0
+  },
+  moreFailed: {
+    type: Boolean,
+    default: false
+  },
   selectable: {
     type: Boolean,
     default: false
@@ -209,7 +236,7 @@ const toggleFavoriteWrapper = async (item) => {
 
 const isSelected = (item) => props.selectedItems.includes(item.id)
 
-const emit = defineEmits(['select', 'toggle-select', 'delete', 'copy-link', 'toggle-favorite'])
+const emit = defineEmits(['select', 'toggle-select', 'delete', 'copy-link', 'toggle-favorite', 'retry'])
 </script>
 
 <style scoped>
