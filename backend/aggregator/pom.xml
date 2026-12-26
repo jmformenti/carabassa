@@ -24,6 +24,11 @@
             <version>${revision}</version>
         </dependency>
         <dependency>
+            <groupId>org.atypical.carabassa</groupId>
+            <artifactId>carabassa-llm</artifactId>
+            <version>${revision}</version>
+        </dependency>
+        <dependency>
             <groupId>org.atypical.carabassa.indexer</groupId>
             <artifactId>carabassa-indexer-rdbms</artifactId>
             <version>${revision}</version>
@@ -41,6 +46,11 @@
         <dependency>
             <groupId>org.atypical.carabassa.server.api</groupId>
             <artifactId>carabassa-api-rest</artifactId>
+            <version>${revision}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.atypical.carabassa.server</groupId>
+            <artifactId>carabassa-security</artifactId>
             <version>${revision}</version>
         </dependency>
         <dependency>

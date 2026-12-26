@@ -79,40 +79,33 @@ const getDisplayMode = () => {
   return 'browser'
 }
 
-const log = (source) => {
-  console.log(`[pwa-debug:${source}]`, { ...debug })
-}
+// eslint-disable-next-line no-restricted-globals -- these are files of the web, not the API
+const fetchFile = (url) => fetch(url, { cache: 'no-store' })
 
 const handleBeforeInstallPrompt = () => {
   debug.beforeInstallPromptFired = true
-  log('beforeinstallprompt')
 }
 
 const handleAppInstalled = () => {
   debug.appInstalled = true
-  log('appinstalled')
 }
 
 const handleSwError = (event) => {
   debug.swError = formatError(event?.detail)
-  log('sw-error-event')
 }
 
 const handleSwRegisterCalled = () => {
   debug.registerCalled = true
-  log('sw-register-called')
 }
 
 const handleSwRegistered = (event) => {
   debug.registerScope = event?.detail?.scope || ''
   debug.swRegistered = true
-  log('sw-registered-event')
 }
 
 const handleDisplayModeChange = () => {
   debug.displayMode = getDisplayMode()
   debug.isStandalone = debug.displayMode === 'standalone'
-  log('display-mode')
 }
 
 const refresh = async () => {
@@ -133,7 +126,7 @@ const refresh = async () => {
   }
 
   try {
-    const manifestRes = await fetch('/manifest.webmanifest', { cache: 'no-store' })
+    const manifestRes = await fetchFile('/manifest.webmanifest')
     debug.manifestStatus = `${manifestRes.status} ${manifestRes.ok ? 'ok' : 'fail'}`
   } catch (error) {
     debug.manifestStatus = `error: ${formatError(error)}`
@@ -143,14 +136,13 @@ const refresh = async () => {
   const results = []
   for (const url of swCandidates) {
     try {
-      const res = await fetch(url, { cache: 'no-store' })
+      const res = await fetchFile(url)
       results.push(`${url}:${res.status}`)
     } catch {
       results.push(`${url}:error`)
     }
   }
   debug.swFetchStatus = results.join(' | ')
-  log('refresh')
 }
 
 onMounted(() => {
