@@ -5,10 +5,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.lang.management.ManagementFactory;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
+import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 
 import org.atypical.carabassa.security.service.JwtService;
@@ -26,6 +30,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.sun.management.ThreadMXBean;
 
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 
 /**
  * Checks the API with authentication enabled, through the real JWT filter and
@@ -33,11 +38,13 @@ import io.jsonwebtoken.Jwts;
  */
 @SpringBootTest(properties = {
         "carabassa.auth.enabled=true",
-        "carabassa.auth.jwt.secret=jwtAuthenticationITSecretOnlyForTestsThatIsLongEnoughForHmacSha256",
+        "carabassa.auth.jwt.secret=" + JwtAuthenticationIT.SECRET,
         "spring.datasource.url=jdbc:h2:mem:jwt;DB_CLOSE_ON_EXIT=FALSE"
 })
 @AutoConfigureMockMvc
 public class JwtAuthenticationIT {
+
+    static final String SECRET = "jwtAuthenticationITSecretOnlyForTestsThatIsLongEnoughForHmacSha256";
 
     private static final String DATASET_URL = "/api/dataset";
     private static final String USERS_URL = "/api/auth/users";
@@ -68,7 +75,7 @@ public class JwtAuthenticationIT {
         saveUser(put(USERS_URL + "/" + userId), "reader", "USER", false).andExpect(status().isOk());
 
         mvc.perform(get(DATASET_URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -110,8 +117,46 @@ public class JwtAuthenticationIT {
     }
 
     @Test
-    public void missingTokenIsRejected()throws Exception {
-        mvc.perform(get(DATASET_URL)).andExpect(status().isForbidden());
+    public void missingTokenIsRejected() throws Exception {
+        mvc.perform(get(DATASET_URL)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    public void wrongTokenIsRejected() throws Exception {
+        mvc.perform(get(DATASET_URL).header(HttpHeaders.AUTHORIZATION, "Bearer wrong"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    public void expiredTokenIsRejected() throws Exception {
+        String token = Jwts.builder()
+                .subject("admin")
+                .expiration(Date.from(Instant.now().minusSeconds(1)))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+
+        mvc.perform(get(DATASET_URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    public void userWithoutPermissionIsForbidden() throws Exception {
+        createUser("visitor", "USER");
+
+        mvc.perform(get(USERS_URL)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateToken("visitor", "USER")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Access Denied"))
+                .andExpect(jsonPath("$.path").value(USERS_URL));
+    }
+
+    @Test
+    public void wrongLoginGivesTheReason() throws Exception {
+        mvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"nobody\",\"password\":\"secret\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid username or password"));
     }
 
     // GHSA-j78m-9g88-c867: a compressed encrypted token must be rejected
@@ -130,7 +175,7 @@ public class JwtAuthenticationIT {
         long before = threadMXBean.getCurrentThreadAllocatedBytes();
 
         mvc.perform(get(DATASET_URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
 
         long allocated = threadMXBean.getCurrentThreadAllocatedBytes() - before;
         assertTrue(allocated < MAX_ALLOCATED_BYTES,

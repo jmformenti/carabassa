@@ -10,6 +10,4 @@ public interface DatasetMapper {
 
     Dataset toEntity(DatasetEditableRepresentation datasetEditableRepresentation);
 
-    void update(DatasetEditableRepresentation datasetEditableRepresentation, Dataset dataset);
-
 }

@@ -36,4 +36,6 @@ public interface IndexedItemRepository
     @Query("from IndexedItemEntity where dataset=:dataset and hash=:hash")
     Optional<IndexedItem> findItemByHash(Dataset dataset, String hash);
 
+    boolean existsByHash(String hash);
+
 }

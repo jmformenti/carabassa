@@ -41,6 +41,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.util.List;
 
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.when;
@@ -188,7 +189,8 @@ public class AskControllerTest extends DatasetControllerHelper {
 
                 mvc.perform(post("/api/dataset/{datasetId}/ask", DATASET_ID) //
                                 .contentType(MediaType.APPLICATION_JSON).content(json)) //
-                                .andExpect(status().isServiceUnavailable());
+                                .andExpect(status().isServiceUnavailable()) //
+                                .andExpect(jsonPath("$.message").value(startsWith("Natural language search is not configured.")));
         }
 
         @Test
@@ -201,7 +203,8 @@ public class AskControllerTest extends DatasetControllerHelper {
 
                 mvc.perform(post("/api/dataset/{datasetId}/ask", DATASET_ID) //
                                 .contentType(MediaType.APPLICATION_JSON).content(json)) //
-                                .andExpect(status().isNotFound());
+                                .andExpect(status().isNotFound()) //
+                                .andExpect(jsonPath("$.message").value("dataset not found"));
         }
 
         @Test
@@ -215,7 +218,8 @@ public class AskControllerTest extends DatasetControllerHelper {
 
                 mvc.perform(post("/api/dataset/{datasetId}/ask", DATASET_ID) //
                                 .contentType(MediaType.APPLICATION_JSON).content(json)) //
-                                .andExpect(status().isBadGateway());
+                                .andExpect(status().isBadGateway()) //
+                                .andExpect(jsonPath("$.message").value("Natural language search failed. Please try again later."));
         }
 
         @Test

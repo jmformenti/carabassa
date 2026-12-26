@@ -38,6 +38,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -55,12 +56,15 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.multipart.MultipartException;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.restdocs.hypermedia.HypermediaDocumentation.linkWithRel;
 import static org.springframework.restdocs.hypermedia.HypermediaDocumentation.links;
@@ -79,6 +83,7 @@ import static org.springframework.restdocs.payload.PayloadDocumentation.subsecti
 import static org.springframework.restdocs.request.RequestDocumentation.parameterWithName;
 import static org.springframework.restdocs.request.RequestDocumentation.pathParameters;
 import static org.springframework.restdocs.request.RequestDocumentation.queryParameters;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ContextConfiguration(classes = { RestApiConfiguration.class })
@@ -269,6 +274,7 @@ public class DatasetControllerTest extends DatasetControllerHelper {
                                 .writeValueAsString(new DatasetEditableRepresentation(DATASET_NAME, "description"));
 
                 when(datasetService.findById(DATASET_ID)).thenReturn(dataset);
+                when(datasetMapper.toEntity(isA(DatasetEditableRepresentation.class))).thenReturn(dataset);
                 when(datasetService.update(DATASET_NAME, dataset)).thenReturn(dataset);
 
                 mvc.perform(put("/api/dataset/{datasetId}", DATASET_ID) //
@@ -278,6 +284,35 @@ public class DatasetControllerTest extends DatasetControllerHelper {
                                                 pathParameters(parameterWithName("datasetId")
                                                                 .description("Dataset identifier")),
                                                 requestFields(datasetEditableDescriptor)));
+        }
+
+        @Test
+        public void unexpectedErrorKeepsItsDetail() throws Exception {
+                when(datasetService.findById(DATASET_ID)).thenThrow(new IllegalStateException("internal detail"));
+
+                mvc.perform(get("/api/dataset/{datasetId}", DATASET_ID)) //
+                                .andExpect(status().isInternalServerError()) //
+                                .andExpect(jsonPath("$.message").value("Unexpected error"));
+        }
+
+        @Test
+        public void uploadThatCannotBeSavedIsNotAnInvalidRequest() throws Exception {
+                when(datasetService.findById(DATASET_ID)).thenThrow(new MultipartException(
+                                "Failed to parse multipart servlet request", new IOException("No space left on device")));
+
+                mvc.perform(get("/api/dataset/{datasetId}", DATASET_ID)) //
+                                .andExpect(status().isInternalServerError()) //
+                                .andExpect(jsonPath("$.message").value("Unexpected error"));
+        }
+
+        @Test
+        public void conflictInTheDatabaseKeepsItsDetail() throws Exception {
+                when(datasetService.findById(DATASET_ID)).thenReturn(dataset);
+                doThrow(new DataIntegrityViolationException("internal detail")).when(datasetService).delete(dataset);
+
+                mvc.perform(delete("/api/dataset/{datasetId}", DATASET_ID)) //
+                                .andExpect(status().isConflict()) //
+                                .andExpect(jsonPath("$.message").value("The request conflicts with existing data"));
         }
 
         @Test

@@ -1,5 +1,6 @@
 package org.atypical.carabassa.restapi.rdbms.mapper;
 
+import org.atypical.carabassa.core.model.enums.ValueType;
 import org.atypical.carabassa.indexer.rdbms.entity.TagEntity;
 import org.atypical.carabassa.restapi.representation.model.TagEntityRepresentation;
 import org.atypical.carabassa.restapi.representation.model.TagEditableRepresentation;
@@ -23,6 +24,10 @@ public interface TagMapper extends org.atypical.carabassa.restapi.representation
         } else {
             target.setValue(source.getValue());
         }
+    }
+
+    default ValueType toValueType(String type) {
+        return type == null ? null : ValueType.fromName(type);
     }
 
     @Override
