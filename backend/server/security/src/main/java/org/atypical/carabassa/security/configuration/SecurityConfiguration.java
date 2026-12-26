@@ -1,6 +1,7 @@
 package org.atypical.carabassa.security.configuration;
 
 import org.atypical.carabassa.security.filter.JwtAuthFilter;
+import org.atypical.carabassa.security.service.UserDetailsServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -61,7 +62,12 @@ public class SecurityConfiguration {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/h2/**").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
-                .anyRequest().authenticated()
+                .requestMatchers("/api/auth/**").hasAuthority(UserDetailsServiceImpl.SESSION)
+                // what a personal token can do: read, and ask
+                .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
+                .requestMatchers(HttpMethod.HEAD, "/api/**").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/dataset/*/ask").authenticated()
+                .anyRequest().hasAuthority(UserDetailsServiceImpl.SESSION)
             )
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
             // Allow H2 console frames

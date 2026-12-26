@@ -1,11 +1,16 @@
 package org.atypical.carabassa.security.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.atypical.carabassa.security.dto.LoginRequest;
 import org.atypical.carabassa.security.dto.LoginResponse;
+import org.atypical.carabassa.security.dto.NewPersonalTokenResponse;
+import org.atypical.carabassa.security.dto.PersonalTokenResponse;
 import org.atypical.carabassa.security.dto.UserRequest;
 import org.atypical.carabassa.security.dto.UserResponse;
 import org.atypical.carabassa.security.service.AccountService;
+import org.atypical.carabassa.security.service.PersonalTokenService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -32,6 +37,9 @@ public class AuthController {
 
     @Autowired
     private AccountService accountService;
+
+    @Autowired
+    private PersonalTokenService personalTokenService;
 
     // -------------------------------------------------------------------------
     // Session (the login is public)
@@ -89,6 +97,23 @@ public class AuthController {
         accountService.changeDefaultDataset(principal.getName(), request.defaultDataset());
     }
 
+    @GetMapping("/me/tokens")
+    public List<PersonalTokenResponse> findMyTokens(Principal principal) {
+        return personalTokenService.findAll(principal.getName());
+    }
+
+    @PostMapping("/me/tokens")
+    @ResponseStatus(HttpStatus.CREATED)
+    public NewPersonalTokenResponse createMyToken(@RequestBody @Valid PersonalTokenRequest request, Principal principal) {
+        return personalTokenService.create(principal.getName(), request.name());
+    }
+
+    @DeleteMapping("/me/tokens/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void revokeMyToken(@PathVariable Long id, Principal principal) {
+        personalTokenService.revoke(principal.getName(), id);
+    }
+
     private LoginResponse orUnauthorized(Supplier<LoginResponse> session) {
         try {
             return session.get();
@@ -101,3 +126,5 @@ public class AuthController {
 
 record PasswordChangeRequest(String password) {}
 record DefaultDatasetRequest(String defaultDataset) {}
+// the default text of the limit does not say the number in this application
+record PersonalTokenRequest(@NotBlank @Size(max = 100, message = "must have 100 characters at most") String name) {}

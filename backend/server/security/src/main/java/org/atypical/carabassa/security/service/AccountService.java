@@ -8,6 +8,7 @@ import org.atypical.carabassa.security.dto.LoginResponse;
 import org.atypical.carabassa.security.dto.UserRequest;
 import org.atypical.carabassa.security.dto.UserResponse;
 import org.atypical.carabassa.security.entity.UserEntity;
+import org.atypical.carabassa.security.repository.PersonalTokenRepository;
 import org.atypical.carabassa.security.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -42,6 +43,9 @@ public class AccountService {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private PersonalTokenRepository personalTokenRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -127,6 +131,7 @@ public class AccountService {
         if (isLastActiveAdmin(user)) {
             throw new OperationNotAllowedException("Cannot delete the last ADMIN user");
         }
+        personalTokenRepository.deleteByUser(user);
         userRepository.delete(user);
     }
 

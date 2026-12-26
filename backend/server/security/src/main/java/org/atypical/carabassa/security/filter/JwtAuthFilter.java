@@ -5,12 +5,14 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.atypical.carabassa.security.service.JwtService;
+import org.atypical.carabassa.security.service.PersonalTokenService;
 import org.atypical.carabassa.security.service.UserDetailsServiceImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -19,6 +21,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Collection;
+import java.util.List;
 
 @Component
 @ConditionalOnProperty(name = "carabassa.auth.enabled", havingValue = "true")
@@ -31,6 +35,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private JwtService jwtService;
 
     @Autowired
+    private PersonalTokenService personalTokenService;
+
+    @Autowired
     private UserDetailsServiceImpl userDetailsService;
 
     @Override
@@ -39,20 +46,30 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                                     @NonNull FilterChain filterChain) throws ServletException, IOException {
 
         String authHeader = request.getHeader("Authorization");
-        String token = null;
 
         if (authHeader != null && authHeader.startsWith(BEARER_PREFIX)) {
-            token = authHeader.substring(BEARER_PREFIX.length());
-        } else {
-            // Check for token in query parameter (useful for images, videos, etc.)
-            token = request.getParameter("token");
+            String token = authHeader.substring(BEARER_PREFIX.length());
+            if (token.startsWith(PersonalTokenService.PREFIX)) {
+                authenticatePersonalToken(token, request);
+            } else {
+                authenticateSession(token, request);
+            }
+        } else if (request.getParameter("token") != null) {
+            // useful for images, videos, etc. Not for personal tokens: URLs end up in logs
+            authenticateSession(request.getParameter("token"), request);
         }
 
-        if (token == null) {
-            filterChain.doFilter(request, response);
-            return;
-        }
+        filterChain.doFilter(request, response);
+    }
 
+    /** Without the role of the user nor the authority of a session: SecurityConfiguration says what it can do. */
+    private void authenticatePersonalToken(String token, HttpServletRequest request) {
+        personalTokenService.findUsername(token).ifPresentOrElse(
+                username -> authenticate(username, List.of(), request),
+                () -> logger.warn("Unknown personal token, or its user is disabled"));
+    }
+
+    private void authenticateSession(String token, HttpServletRequest request) {
         try {
             String username = jwtService.extractUsername(token);
 
@@ -60,10 +77,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
                 if (userDetails.isEnabled() && jwtService.isTokenValid(token, userDetails)) {
-                    UsernamePasswordAuthenticationToken authToken =
-                            new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-                    authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                    SecurityContextHolder.getContext().setAuthentication(authToken);
+                    authenticate(userDetails, userDetails.getAuthorities(), request);
                 } else {
                     logger.error("Token validation failed for user: {}", username);
                 }
@@ -72,8 +86,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             logger.error("JWT process failed: {}", e.getMessage());
             logger.debug("JWT validation exception", e);
         }
+    }
 
-        filterChain.doFilter(request, response);
+    private void authenticate(Object user, Collection<? extends GrantedAuthority> authorities, HttpServletRequest request) {
+        UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(user, null, authorities);
+        authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+        SecurityContextHolder.getContext().setAuthentication(authToken);
     }
 
 }
