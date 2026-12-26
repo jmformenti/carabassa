@@ -101,7 +101,6 @@
         v-model="deleteTagDialog"
         title="Delete Tag"
         title-class="text-headline-small"
-        variant="text"
         :loading="deletingTag"
         @confirm="deleteTag"
       >

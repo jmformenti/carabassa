@@ -12,14 +12,12 @@
         <v-spacer />
         <v-btn
           :color="color"
-          :variant="variant"
           @click="isOpen = false"
         >
           Cancel
         </v-btn>
         <v-btn
           :color="confirmColor"
-          :variant="variant"
           :loading="loading"
           @click="$emit('confirm')"
         >
@@ -57,10 +55,6 @@ defineProps({
   confirmColor: {
     type: String,
     default: 'orange-darken-2'
-  },
-  variant: {
-    type: String,
-    default: 'elevated'
   },
   loading: {
     type: Boolean,
