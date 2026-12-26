@@ -14,6 +14,8 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -44,6 +46,35 @@ class SearchCriteriaParserTest {
         assertEquals("2", searchCriteriaNumeric.getConditions().get(2).getValue());
         assertEquals(SearchOperator.LESS_THAN, searchCriteriaNumeric.getConditions().get(3).getOperation());
         assertEquals("1", searchCriteriaNumeric.getConditions().get(3).getValue());
+    }
+
+    @Test
+    void testQuotesAndBackslashes() {
+        // search -> expected text
+        Map<String, String> texts = Map.of(
+                "\"the \\\"old\\\" town\"", "the \"old\" town",
+                "\"it\\\"s\"", "it\"s",
+                "\"a\\\\b\"", "a\\b",
+                "\"ends with \\\\\"", "ends with \\",
+                "\"C:\\photos\"", "C:\\photos");
+
+        texts.forEach((quoted, expected) -> {
+            SearchCriteria searchCriteria = SearchCriteriaParser.parse("place:" + quoted + " " + quoted + ":2 " + quoted);
+
+            assertEquals(3, searchCriteria.getConditions().size());
+            assertEquals("place", searchCriteria.getConditions().get(0).getKey());
+            assertEquals(expected, searchCriteria.getConditions().get(0).getValue());
+            assertEquals(expected.toLowerCase(Locale.ROOT), searchCriteria.getConditions().get(1).getKey());
+            assertEquals("2", searchCriteria.getConditions().get(1).getValue());
+            assertEquals(expected, searchCriteria.getConditions().get(2).getValue());
+        });
+    }
+
+    @Test
+    void testLongQuotedText() {
+        String text = "word ".repeat(10_000);
+
+        assertEquals(text, SearchCriteriaParser.parse("place:\"" + text + "\"").getConditions().get(0).getValue());
     }
 
     @Test

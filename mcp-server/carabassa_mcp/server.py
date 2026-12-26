@@ -147,7 +147,8 @@ def list_items(
       tag<value           Less than.
       tag>=value          Greater or equal.
       tag<=value          Less or equal.
-      "value with spaces" Quote multi-word values.
+      "value with spaces" Quote multi-word values. Inside the quotes, write \\" for
+                          a quote and \\\\ for a backslash.
       on:<date>           Exact date.        YYYY, YYYY-MM or YYYY-MM-DD
       from:<date>         Range start date.  same formats
       to:<date>           Range end date.    same formats

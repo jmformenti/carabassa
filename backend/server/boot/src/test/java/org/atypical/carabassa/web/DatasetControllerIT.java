@@ -531,6 +531,33 @@ public class DatasetControllerIT {
                 .andDo(log());
     }
 
+    @Test
+    void updateTagInfoType() throws Exception {
+        // Given
+        MvcResult result = mvc.perform(post("/api/tag-info") //
+                .contentType(MediaType.APPLICATION_JSON).content("{\"tagName\":\"rating\",\"type\":\"STRING\"}")) //
+                .andExpect(status().isCreated()) //
+                .andReturn();
+        Integer tagInfoId = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+
+        // When / Then
+        mvc.perform(put("/api/tag-info/{tagInfoId}", tagInfoId) //
+                .contentType(MediaType.APPLICATION_JSON).content("{\"tagName\":\"rating\",\"type\":\"DOUBLE\"}")) //
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/tag-info/{tagInfoId}", tagInfoId)) //
+                .andExpect(status().isOk()) //
+                .andExpect(jsonPath("$.type", is("DOUBLE")));
+
+        // When / Then: without a type, it keeps the one that it has
+        mvc.perform(put("/api/tag-info/{tagInfoId}", tagInfoId) //
+                .contentType(MediaType.APPLICATION_JSON).content("{\"tagName\":\"rating\"}")) //
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/tag-info/{tagInfoId}", tagInfoId)) //
+                .andExpect(jsonPath("$.type", is("DOUBLE")));
+
+        mvc.perform(delete("/api/tag-info/{tagInfoId}", tagInfoId)).andExpect(status().isNoContent());
+    }
+
     private Integer createDataset() throws Exception {
         DatasetEntityRepresentation dataset = new DatasetEntityRepresentation(DATASET_NAME);
         dataset.setDescription(DATASET_DESC);

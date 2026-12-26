@@ -6,9 +6,9 @@ import ItemSearch from '~/components/ItemSearch.vue'
 describe('ItemSearch', () => {
   let wrapper
 
-  const mountSearch = async (props = {}) => {
-    vi.spyOn(useNuxtApp().$carabassa, 'getTagInfos').mockResolvedValue([])
-    wrapper = await mountSuspended(ItemSearch, { props })
+  const mountSearch = async (props = {}, tagInfos = []) => {
+    vi.spyOn(useNuxtApp().$carabassa, 'getTagInfos').mockResolvedValue(tagInfos)
+    wrapper = await mountSuspended(ItemSearch, { props, attachTo: document.body })
     return wrapper
   }
 
@@ -50,5 +50,30 @@ describe('ItemSearch', () => {
     await nextTick()
 
     expect(events).toEqual([['update:modelValue', null], ['search']])
+  })
+
+  it('writes a suggestion that contains quotes as the server understands it', async () => {
+    vi.spyOn(useNuxtApp().$carabassa, 'getItemTagValues').mockResolvedValue(['it"s', 'the "old" town', 'Girona'])
+    await mountSearch({}, [{ tagName: 'place', type: 'STRING' }])
+    const input = wrapper.find('#search-input')
+    const pick = async (typed, suggestion) => {
+      await input.setValue(typed)
+      const option = await vi.waitFor(() => {
+        const found = [...document.querySelectorAll('.v-list-item')].find(item => item.textContent.trim() === suggestion)
+        expect(found).toBeTruthy()
+        return found
+      })
+      option.click()
+      await nextTick()
+    }
+
+    await pick('place:the', 'the "old" town')
+    expect(input.element.value).toBe('place:"the \\"old\\" town" ')
+
+    await pick('place:it', 'it"s')
+    expect(input.element.value).toBe('place:"it\\"s" ')
+
+    await pick('place:gi', 'Girona')
+    expect(input.element.value).toBe('place:Girona ')
   })
 })

@@ -11,7 +11,10 @@ import java.util.regex.Pattern;
 
 public class SearchCriteriaParser {
 
-    private static final String SEARCH_REGEX = "(?:\"([^\"]*)\"|([^:<>=\\s]+))(?:\\s*(>=|<=|:|<|>)\\s*(?:\"([^\"]*)\"|([^\\s]+)))?";
+    // the possessive *+ keeps the text of the quotes out of the stack, whatever its length
+    private static final String QUOTED_REGEX = "\"((?:[^\"\\\\]|\\\\.)*+)\"";
+    private static final String SEARCH_REGEX = "(?:" + QUOTED_REGEX + "|([^:<>=\\s]+))(?:\\s*(>=|<=|:|<|>)\\s*(?:"
+            + QUOTED_REGEX + "|([^\\s]+)))?";
 
     private static final int KEY_QUOTED_POS = 1;
     private static final int KEY_UNQUOTED_POS = 2;
@@ -38,7 +41,7 @@ public class SearchCriteriaParser {
             }
             lastEnd = matcher.end();
 
-            String keyOrValue = matcher.group(KEY_QUOTED_POS) != null ? matcher.group(KEY_QUOTED_POS) : matcher.group(KEY_UNQUOTED_POS);
+            String keyOrValue = matcher.group(KEY_QUOTED_POS) != null ? unescape(matcher.group(KEY_QUOTED_POS)) : matcher.group(KEY_UNQUOTED_POS);
             String operatorStr = matcher.group(OPERATOR_POS);
 
             if (operatorStr == null) {
@@ -52,7 +55,7 @@ public class SearchCriteriaParser {
                 if (operator == null) {
                     throw new IllegalArgumentException("Unsupported search operator: " + operatorStr);
                 }
-                String value = matcher.group(VALUE_QUOTED_POS) != null ? matcher.group(VALUE_QUOTED_POS) : matcher.group(VALUE_UNQUOTED_POS);
+                String value = matcher.group(VALUE_QUOTED_POS) != null ? unescape(matcher.group(VALUE_QUOTED_POS)) : matcher.group(VALUE_UNQUOTED_POS);
 
                 // For tagged search, we normalize the key to lowercase
                 searchCriteria.add(new SearchConditionImpl(keyOrValue.trim().toLowerCase(java.util.Locale.ROOT), operator, value));
@@ -67,5 +70,10 @@ public class SearchCriteriaParser {
         }
 
         return searchCriteria;
+    }
+
+    /** Inside quotes, \" is a quote and \\ a backslash. Any other backslash stays as it is. */
+    private static String unescape(String text) {
+        return text.replaceAll("\\\\([\"\\\\])", "$1");
     }
 }

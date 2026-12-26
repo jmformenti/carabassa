@@ -12,7 +12,8 @@ Query syntax for search_items.query (whitespace-separated, AND-ed; no OR or
 grouping — for either-of, pick the most likely value or run separate searches):
   tag:value           equals (e.g. person:Maria)
   tag>value  tag<value  tag>=value  tag<=value   comparisons
-  "value with spaces"  quote multi-word values
+  "value with spaces"  quote multi-word values; inside the quotes, write \" for a
+                       quote and \\ for a backslash
   on:<date> from:<date> to:<date>   dates as YYYY, YYYY-MM or YYYY-MM-DD
   type:I              photos only
   type:V              videos only

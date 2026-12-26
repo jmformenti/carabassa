@@ -81,6 +81,9 @@ public class TagInfoDbIndexer implements TagInfoIndexer {
         }
 
         existing.setTagName(tagInfo.getTagName());
+        if (tagInfo.getType() != null) {
+            existing.setType(tagInfo.getType());
+        }
         existing.setDescription(tagInfo.getDescription());
         existing.setAlias(tagInfo.getAlias());
         existing.setInternal(tagInfo.getInternal());

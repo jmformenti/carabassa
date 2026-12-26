@@ -118,6 +118,7 @@
 
 <script setup>
 import { ref, watch, nextTick, onMounted, computed } from 'vue'
+import { quoteIfNeeded } from '~/utils/itemUtils'
 
 const props = defineProps({
   modelValue: {
@@ -281,15 +282,7 @@ const selectSuggestion = (suggestion) => {
   if (!match) return
 
   const text = searchString.value
-  let finalSuggestion = suggestion
-  if (suggestion.includes(' ')) {
-    // Escape internal double-quotes before wrapping
-    const escaped = suggestion.replace(/"/g, '\\"')
-    finalSuggestion = `"${escaped}"`
-  }
-
-  const newText = text.substring(0, match.start) + finalSuggestion + ' ' + text.substring(match.end)
-  searchString.value = newText
+  searchString.value = text.substring(0, match.start) + quoteIfNeeded(suggestion) + ' ' + text.substring(match.end)
   menu.value = false
 
   // Refocus input

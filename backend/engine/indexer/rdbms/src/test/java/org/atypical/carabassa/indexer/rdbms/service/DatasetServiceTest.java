@@ -3,13 +3,16 @@ package org.atypical.carabassa.indexer.rdbms.service;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.atypical.carabassa.core.component.tagger.Tagger;
 import org.atypical.carabassa.core.configuration.CoreConfiguration;
 import org.atypical.carabassa.core.exception.EntityExistsException;
 import org.atypical.carabassa.core.exception.EntityNotFoundException;
+import org.atypical.carabassa.core.model.BoundingBox;
 import org.atypical.carabassa.core.model.Dataset;
 import org.atypical.carabassa.core.model.IndexedItem;
 import org.atypical.carabassa.core.model.SearchCriteria;
@@ -24,6 +27,7 @@ import org.atypical.carabassa.core.model.impl.TagImpl;
 import org.atypical.carabassa.core.search.SearchCriteriaParser;
 import org.atypical.carabassa.core.service.DatasetService;
 import org.atypical.carabassa.indexer.rdbms.configuration.IndexerRdbmsConfiguration;
+import org.atypical.carabassa.indexer.rdbms.entity.BoundingBoxEntity;
 import org.atypical.carabassa.indexer.rdbms.entity.TagEntity;
 import org.atypical.carabassa.indexer.rdbms.entity.TagInfoEntity;
 import org.atypical.carabassa.indexer.rdbms.repository.TagInfoRepository;
@@ -34,6 +38,7 @@ import org.atypical.carabassa.storage.fs.configuration.StorageFSConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -46,6 +51,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
@@ -819,6 +825,121 @@ public class DatasetServiceTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            // search | expected items: 1 has a 3, 2 a 3.5, 3 a 4 and 4 a 3.0
+            "rating:3 | 1 4",
+            "rating:3.0 | 1 4",
+            "rating:3.50 | 2",
+            "rating>=3.5 | 2 3",
+            "rating>3 | 2 3",
+            "rating<3.5 | 1 4",
+            "rating<=3.5 | 1 2 4",
+            "rating<1e400 | 1 2 3 4",
+            "big:9007199254740993 | 1" })
+    void findItemsSearchNumbers(String search, String expectedItems)
+            throws EntityNotFoundException, IOException, EntityExistsException {
+        // GIVEN
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+        List<Long> ids = addItems(dataset, 4);
+        addTag(dataset, ids.get(0), "rating", 3L);
+        addTag(dataset, ids.get(1), "rating", 3.5d);
+        addTag(dataset, ids.get(2), "rating", 4L);
+        addTag(dataset, ids.get(3), "rating", 3.0d);
+        // the same number once they are decimals
+        addTag(dataset, ids.get(0), "big", 9007199254740993L);
+        addTag(dataset, ids.get(1), "big", 9007199254740992L);
+        entityManager.flush();
+
+        // WHEN
+        Page<IndexedItem> indexedItems = datasetService.findItems(dataset, SearchCriteriaParser.parse(search),
+                PageRequest.of(0, 10, Sort.by("id")));
+
+        // THEN
+        assertEquals(expectedItems, indexedItems.getContent().stream()
+                .map(item -> String.valueOf(ids.indexOf(item.getId()) + 1)).collect(Collectors.joining(" ")));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "rating>x | Invalid numeric value for operator GREATER_THAN: x",
+            "rating>NaN | Invalid numeric value for operator GREATER_THAN: NaN",
+            "id:abc | Invalid id: abc",
+            "id:1.5 | Invalid id: 1.5",
+            "id>abc | Invalid id: abc" })
+    void findItemsSearchInvalid(String search, String message) throws EntityNotFoundException {
+        // GIVEN
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+        SearchCriteria searchCriteria = SearchCriteriaParser.parse(search);
+
+        // WHEN
+        RuntimeException exception = assertThrows(RuntimeException.class,
+                () -> datasetService.findItems(dataset, searchCriteria, PageRequest.of(0, 10)));
+
+        // THEN: Spring wraps the exceptions of the repositories
+        Throwable cause = NestedExceptionUtils.getMostSpecificCause(exception);
+        assertInstanceOf(IllegalArgumentException.class, cause);
+        assertEquals(message, cause.getMessage());
+    }
+
+    @Test
+    void findItemsSortedByNumber() throws EntityNotFoundException, IOException, EntityExistsException {
+        // GIVEN
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+        List<Long> ids = addItems(dataset, 5);
+        addTag(dataset, ids.get(0), "rating", 10L);
+        addTag(dataset, ids.get(1), "rating", 2.5d);
+        addTag(dataset, ids.get(2), "rating", 11L);
+        addTag(dataset, ids.get(3), "rating", 3L);
+        addTag(dataset, ids.get(4), "rating", 9L);
+        entityManager.flush();
+
+        // WHEN & THEN
+        List<Long> expectedIds = List.of(ids.get(1), ids.get(3), ids.get(4), ids.get(0), ids.get(2));
+        assertEquals(expectedIds, findAllPages(dataset, Sort.by("rating").ascending()));
+        assertEquals(expectedIds.reversed(), findAllPages(dataset, Sort.by("rating").descending()));
+    }
+
+    @Test
+    void findItemsSortedByTagWithSeveralValues() throws EntityNotFoundException, IOException, EntityExistsException {
+        // GIVEN
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+        List<Long> ids = addItems(dataset, 4);
+        addTag(dataset, ids.get(0), "rating", 3L);
+        addTag(dataset, ids.get(0), "rating", 11L);
+        addTag(dataset, ids.get(1), "rating", 9L);
+        addTag(dataset, ids.get(0), "person", "Pere");
+        addTag(dataset, ids.get(0), "person", "Anna");
+        addTag(dataset, ids.get(1), "person", "Joan");
+        entityManager.flush();
+
+        for (String tagName : List.of("rating", "person")) {
+            // WHEN & THEN: the lowest value counts in ascending order, and the greatest in descending order
+            assertEquals(List.of(ids.get(2), ids.get(3), ids.get(0), ids.get(1)),
+                    findAllPages(dataset, Sort.by(tagName).ascending()), tagName);
+            assertEquals(List.of(ids.get(0), ids.get(1), ids.get(2), ids.get(3)),
+                    findAllPages(dataset, Sort.by(tagName).descending()), tagName);
+        }
+    }
+
+    @Test
+    void findDistinctValuesByTagNameIgnoresTheOrder()
+            throws EntityNotFoundException, IOException, EntityExistsException {
+        // GIVEN
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+        List<Long> ids = addItems(dataset, 2);
+        addTag(dataset, ids.get(0), "person", "Pau");
+        addTag(dataset, ids.get(1), "person", "Anna");
+        entityManager.flush();
+
+        // WHEN
+        Page<String> values = datasetService.findDistinctValuesByTagName(dataset, "person",
+                PageRequest.of(0, 10, Sort.by("textValue").descending()));
+
+        // THEN
+        assertEquals(List.of("Anna", "Pau"), values.getContent());
+    }
+
     @Test
     void findItemsSearchWithSort() throws EntityNotFoundException, IOException, EntityExistsException {
         final String FILENAME1 = "IMG_VALID.jpg";
@@ -908,6 +1029,34 @@ public class DatasetServiceTest {
     }
 
     @Test
+    void reindexKeepsTheTagsThatAreNotAutomatic() throws IOException, EntityExistsException, EntityNotFoundException {
+        // GIVEN
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+        Long itemId = addItems(dataset, 1).get(0);
+        BoundingBoxEntity boundingBox = new BoundingBoxEntity();
+        boundingBox.setMinX(1);
+        boundingBox.setMinY(2);
+        boundingBox.setWidth(30);
+        boundingBox.setHeight(40);
+        TagEntity person = new TagEntity(new TagImpl("person", "Anna"));
+        person.setBoundingBox(boundingBox);
+        datasetService.addItemTag(dataset, itemId, person);
+        addTag(dataset, itemId, "km", 10.5d);
+        addTag(dataset, itemId, Tag.FAVORITE_NAME, "user");
+        List<String> ownTags = describeTags(itemId, false);
+        List<String> automaticTags = describeTags(itemId, true);
+        assertEquals(3, ownTags.size());
+
+        // WHEN
+        datasetService.reindex(datasetService.findByName(DATASET_TEST_NAME), itemId);
+
+        // THEN
+        assertEquals(ownTags, describeTags(itemId, false));
+        assertEquals(automaticTags.size(), describeTags(itemId, true).size());
+        assertTrue(describeTags(itemId, true).stream().noneMatch(automaticTags::contains), "They are not read again");
+    }
+
+    @Test
     void updateChangeName() throws EntityNotFoundException, IOException {
         // GIVEN
         final String DATASET_TEST_NEW_NAME = "othername";
@@ -919,6 +1068,46 @@ public class DatasetServiceTest {
 
         // THEN
         assertNotNull(datasetService.findByName(DATASET_TEST_NEW_NAME));
+    }
+
+    private List<Long> addItems(Dataset dataset, int count) throws IOException, EntityExistsException {
+        List<Long> ids = new ArrayList<>();
+        for (int i = 1; i <= count; i++) {
+            ids.add(datasetService.addItem(dataset, ItemType.IMAGE, "photo" + i + ".jpg",
+                    TestHelper.getImageResource("IMG_VALID.jpg", i)).getId());
+        }
+        return ids;
+    }
+
+    private void addTag(Dataset dataset, Long itemId, String name, Object value) throws EntityNotFoundException {
+        datasetService.addItemTag(dataset, itemId, new TagEntity(new TagImpl(name, value)));
+    }
+
+    /** The ids of the items of every page, with pages of two items. */
+    private List<Long> findAllPages(Dataset dataset, Sort sort) {
+        List<Long> ids = new ArrayList<>();
+        Page<IndexedItem> page = datasetService.findItems(dataset, PageRequest.of(0, 2, sort));
+        page.forEach(item -> ids.add(item.getId()));
+        while (page.hasNext()) {
+            page = datasetService.findItems(dataset, page.nextPageable());
+            page.forEach(item -> ids.add(item.getId()));
+        }
+        return ids;
+    }
+
+    /** The tags of an item as they are in the database, only the automatic ones or only the others. */
+    private List<String> describeTags(Long itemId, boolean automatic) throws EntityNotFoundException {
+        entityManager.flush();
+        entityManager.clear();
+        return datasetService.findItemById(datasetService.findByName(DATASET_TEST_NAME), itemId).getTags().stream()
+                .filter(tag -> tag.getName().startsWith(Tagger.TAG_PREFIX) == automatic)
+                .map(tag -> "%d %s=%s %s".formatted(tag.getId(), tag.getName(), tag.getValue(),
+                        describeBox(tag.getBoundingBox())))
+                .sorted().toList();
+    }
+
+    private String describeBox(BoundingBox box) {
+        return box == null ? "" : "[%d,%d %dx%d]".formatted(box.getMinX(), box.getMinY(), box.getWidth(), box.getHeight());
     }
 
 }

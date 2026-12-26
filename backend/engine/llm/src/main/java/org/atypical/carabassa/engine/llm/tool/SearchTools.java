@@ -122,7 +122,7 @@ public class SearchTools {
         boolean hasNext = true;
 
         while (hasNext && values.size() < TAG_VALUES_PAGE_SIZE) {
-            Pageable pageable = PageRequest.of(pageIndex, TAG_VALUES_PAGE_SIZE, Sort.by("textValue"));
+            Pageable pageable = PageRequest.of(pageIndex, TAG_VALUES_PAGE_SIZE);
             Page<String> page;
             try {
                 page = datasetService.findDistinctValuesByTagName(dataset, tagName, pageable);
