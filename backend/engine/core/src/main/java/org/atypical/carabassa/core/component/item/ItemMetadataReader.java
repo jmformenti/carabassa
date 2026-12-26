@@ -62,24 +62,17 @@ public class ItemMetadataReader {
         item.setType(type);
         item.setFilename(originalFilename);
         item.setTags(metadataTagger.getTags(inputItem));
-        item.setHash(readHash(item));
+        item.setHash(readText(item, Tagger.TAG_HASH, ITEM_HASH_NULL_MESSAGE_KEY));
         item.setArchiveTime(readArchiveTime(item));
-        item.setFormat(readFormat(item));
+        item.setFormat(readText(item, Tagger.TAG_FILE_TYPE, ITEM_NOT_FILE_TYPE_MESSAGE_KEY));
         item.setSize(inputItem.contentLength());
         return item;
     }
 
-    private String readHash(IndexedItem item) {
-        String hash = item.getFirstTag(Tagger.TAG_HASH).getValue(String.class);
-        Assert.notNull(hash, localizedMessage.getText(ITEM_HASH_NULL_MESSAGE_KEY));
-        return hash;
-    }
-
-    private String readFormat(IndexedItem item) {
-        Tag fileTypeTag = item.getFirstTag(Tagger.TAG_FILE_TYPE);
-        Assert.isTrue(fileTypeTag != null && fileTypeTag.getValue() != null,
-                localizedMessage.getText(ITEM_NOT_FILE_TYPE_MESSAGE_KEY));
-        return fileTypeTag.getValue(String.class);
+    private String readText(IndexedItem item, String tagName, String messageKey) {
+        Tag tag = item.getFirstTag(tagName);
+        Assert.isTrue(tag != null && tag.getValue() != null, localizedMessage.getText(messageKey));
+        return tag.getValue(String.class);
     }
 
     private Instant readArchiveTime(IndexedItem item) {

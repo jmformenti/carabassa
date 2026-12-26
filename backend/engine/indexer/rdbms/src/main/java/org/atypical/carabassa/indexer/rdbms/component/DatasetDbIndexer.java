@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -50,9 +49,6 @@ public class DatasetDbIndexer implements DatasetIndexer {
     private static final String ITEM_ID_NOT_FOUND_MESSAGE_KEY = "db.indexer.dataset.item.id_not_found";
     private static final String ITEM_HASH_NOT_FOUND_MESSAGE_KEY = "db.indexer.dataset.item.hash_not_found";
     private static final String TAG_ID_NOT_FOUND_MESSAGE_KEY = "db.indexer.dataset.tag.id_not_found";
-    private static final String TAG_NULL_MESSAGE_KEY = "db.indexer.dataset.tag.null";
-    private static final String TAG_NAME_NULL_MESSAGE_KEY = "db.indexer.dataset.tag.name_null";
-    private static final String TAG_VALUE_NULL_MESSAGE_KEY = "db.indexer.dataset.tag.value_null";
 
     @Autowired
     private DatasetRepository datasetRepository;
@@ -85,22 +81,8 @@ public class DatasetDbIndexer implements DatasetIndexer {
 
     @Override
     public Long addItemTag(Dataset dataset, Long itemId, Tag tag) {
-        Assert.notNull(tag, localizedMessage.getText(TAG_NULL_MESSAGE_KEY));
-        Assert.notNull(tag.getName(), localizedMessage.getText(TAG_NAME_NULL_MESSAGE_KEY));
-        Assert.notNull(tag.getValue(), localizedMessage.getText(TAG_VALUE_NULL_MESSAGE_KEY));
-
         TagEntity newTag = new TagEntity(tag);
-        IndexedItem item = findItemById(dataset, itemId);
-
-        Optional<Tag> existingTag = item.getTags().stream()
-                .filter(t -> t.getName().equals(newTag.getName()) && Objects.equals(t.getValue(), newTag.getValue()))
-                .findFirst();
-
-        if (existingTag.isPresent()) {
-            return existingTag.get().getId();
-        }
-
-        item.getTags().add(newTag);
+        findItemById(dataset, itemId).getTags().add(newTag);
         indexedItemRepository.flush();
         return newTag.getId();
     }
@@ -194,6 +176,11 @@ public class DatasetDbIndexer implements DatasetIndexer {
                 PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
         // the page keeps the order that was asked for, or the link to the next one would lose it
         return new PageImpl<>(new ArrayList<>(page.getContent()), pageable, page.getTotalElements());
+    }
+
+    @Override
+    public Page<IndexedItem> findItems(SearchCriteria searchCriteria, Pageable pageable) {
+        return findItems(null, searchCriteria, pageable);
     }
 
     @Override

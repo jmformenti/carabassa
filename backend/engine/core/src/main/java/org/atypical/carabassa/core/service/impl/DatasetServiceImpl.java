@@ -24,9 +24,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.Assert;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * What writes does it in one transaction, with the database first and the files after: a change in the database can be
@@ -37,6 +39,9 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
 
     private static final String DATASET_NAME_NOT_VALID_MESSAGE_KEY = "core.dataset.name_not_valid";
     private static final String ITEM_EXISTS_MESSAGE_KEY = "core.item.exists";
+    private static final String TAG_NULL_MESSAGE_KEY = "core.tag.null";
+    private static final String TAG_NAME_NULL_MESSAGE_KEY = "core.tag.name_null";
+    private static final String TAG_VALUE_NULL_MESSAGE_KEY = "core.tag.value_null";
 
     private static final String REGEX_DATASET_NAME = "[a-zA-Z0-9_-]+";
 
@@ -72,7 +77,15 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long addItemTag(Dataset dataset, Long itemId, Tag tag) throws EntityNotFoundException {
-        return datasetIndexer.addItemTag(dataset, itemId, tag);
+        Assert.notNull(tag, localizedMessage.getText(TAG_NULL_MESSAGE_KEY));
+        Assert.notNull(tag.getName(), localizedMessage.getText(TAG_NAME_NULL_MESSAGE_KEY));
+        Assert.notNull(tag.getValue(), localizedMessage.getText(TAG_VALUE_NULL_MESSAGE_KEY));
+
+        // a photo has each value of a tag only once
+        Optional<Tag> existingTag = datasetIndexer.findItemById(dataset, itemId).getTags().stream()
+                .filter(t -> t.getName().equals(tag.getName()) && t.getValue().equals(tag.getValue()))
+                .findFirst();
+        return existingTag.isPresent() ? existingTag.get().getId() : datasetIndexer.addItemTag(dataset, itemId, tag);
     }
 
     @Override

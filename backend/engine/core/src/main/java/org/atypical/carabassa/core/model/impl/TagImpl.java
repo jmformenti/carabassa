@@ -5,6 +5,7 @@ import org.atypical.carabassa.core.model.Tag;
 import org.atypical.carabassa.core.model.enums.ValueType;
 
 import java.time.Instant;
+import java.util.Objects;
 
 public class TagImpl implements Tag {
 
@@ -16,23 +17,24 @@ public class TagImpl implements Tag {
     private BoundingBox boundingBox;
 
     public TagImpl(String name, Object value) {
-        super();
-        this.name = name;
-        this.value = value;
+        this(name, value, null, null);
     }
 
+    /** Without a type, it is the one of the value. */
     public TagImpl(String name, Object value, ValueType valueType, BoundingBox boundingBox) {
-        this(name, value);
-        this.valueType = valueType;
+        super();
+        this.name = name;
+        if (value != null) {
+            this.valueType = valueType == null ? ValueType.of(value) : valueType;
+            this.value = this.valueType.convert(value);
+        }
         this.boundingBox = boundingBox;
     }
 
     public TagImpl(Tag tag) {
-        super();
+        this(tag.getName(), tag.getValue(), tag.getValueType(), tag.getBoundingBox());
         this.id = tag.getId();
-        this.name = tag.getName();
-        this.setValue(tag.getValue());
-        this.boundingBox = tag.getBoundingBox();
+        this.creation = tag.getCreation();
     }
 
     @Override
@@ -81,8 +83,8 @@ public class TagImpl implements Tag {
     }
 
     @Override
-    public void setValue(Object value) {
-        this.value = value;
+    public String getTextValue() {
+        return value == null ? null : valueType.toText(value);
     }
 
     @Override
@@ -93,6 +95,17 @@ public class TagImpl implements Tag {
     @Override
     public void setBoundingBox(BoundingBox boundingBox) {
         this.boundingBox = boundingBox;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(name, valueType, value, boundingBox);
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        return obj instanceof TagImpl other && Objects.equals(name, other.name) && valueType == other.valueType
+                && Objects.equals(value, other.value) && Objects.equals(boundingBox, other.boundingBox);
     }
 
 }

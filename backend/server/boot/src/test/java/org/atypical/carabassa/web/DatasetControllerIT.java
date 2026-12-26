@@ -24,6 +24,7 @@ import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
 import static org.assertj.core.api.Assertions.assertThat;
 import org.atypical.carabassa.core.service.DatasetService;
+import org.atypical.carabassa.core.service.TagInfoService;
 import org.atypical.carabassa.restapi.representation.model.DatasetEditableRepresentation;
 import org.atypical.carabassa.restapi.representation.model.DatasetEntityRepresentation;
 import org.atypical.carabassa.restapi.representation.model.TagEditableRepresentation;
@@ -46,6 +47,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -53,6 +55,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.RequestBuilder;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -92,6 +95,9 @@ public class DatasetControllerIT {
     private DatasetService datasetService;
 
     @Autowired
+    private TagInfoService tagInfoService;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @Value("${carabassa.repodir}")
@@ -105,6 +111,7 @@ public class DatasetControllerIT {
     @BeforeEach
     void setup() throws IOException {
         datasetService.deleteAll();
+        tagInfoService.findAll(Pageable.unpaged()).forEach(tagInfo -> tagInfoService.delete(tagInfo.getId()));
     }
 
     @Test
@@ -729,6 +736,75 @@ public class DatasetControllerIT {
     }
 
     @Test
+    void addItemTagRepeated() throws Exception {
+        // Given
+        Integer datasetId = createDataset();
+        Integer itemId = addItem(datasetId, FILE_NAME);
+        Integer tagId = addItemTag(datasetId, itemId, "rating", "\"LONG\"", "\"5\"");
+
+        // When / Then: it is the same number, whether it comes as a text or as a number
+        assertThat(addItemTag(datasetId, itemId, "rating", "\"LONG\"", "\"5\"")).isEqualTo(tagId);
+        assertThat(addItemTag(datasetId, itemId, "rating", "null", "5")).isEqualTo(tagId);
+        assertThat(findTagValues(datasetId, itemId, "rating")).containsExactly("5");
+
+        // When / Then: another value or another name is another tag
+        assertThat(addItemTag(datasetId, itemId, "rating", "null", "\"5\"")).isNotEqualTo(tagId);
+        assertThat(addItemTag(datasetId, itemId, "score", "null", "5")).isNotEqualTo(tagId);
+        assertThat(findTagValues(datasetId, itemId, "rating")).containsExactlyInAnyOrder("5", "\"5\"");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            // type | value | value that is saved | text to show it and to search by it
+            "null | \"Anna\" | \"Anna\" | Anna",
+            "null | 7 | 7 | 7",
+            "null | 1234.567 | 1234.567 | 1,234.57",
+            "null | true | true | true",
+            "null | \"2024-02-29\" | \"2024-02-29T00:00:00Z\" | 2024-02-29",
+            "null | \"2024-02-29T23:30:15Z\" | \"2024-02-29T23:30:15Z\" | 2024-02-29",
+            "null | \"2024-02-30\" | \"2024-02-30\" | 2024-02-30",
+            "null | \"1234.567\" | \"1234.567\" | 1234.567",
+            "\"STRING\" | \"2024-02-29\" | \"2024-02-29\" | 2024-02-29",
+            "\"STRING\" | 7 | \"7\" | 7",
+            "\"LONG\" | \"7\" | 7 | 7",
+            "\"LONG\" | 7.9 | 7 | 7",
+            "\"DOUBLE\" | \"1234.567\" | 1234.567 | 1,234.57",
+            "\"DOUBLE\" | 7 | 7.0 | 7",
+            "\"BOOLEAN\" | \"yes\" | true | true",
+            "\"BOOLEAN\" | \"Anna\" | false | false",
+            "\"DATE\" | \"2024-02-29\" | \"2024-02-29T00:00:00Z\" | 2024-02-29" })
+    void addItemTagValues(String type, String value, String savedValue, String text) throws Exception {
+        // Given
+        Integer datasetId = createDataset();
+        Integer itemId = addItem(datasetId, FILE_NAME);
+
+        // When
+        addItemTag(datasetId, itemId, TAG_NAME, type, value);
+
+        // Then
+        assertThat(findTagValues(datasetId, itemId, TAG_NAME)).containsExactly(savedValue);
+        mvc.perform(get("/api/dataset/{datasetId}/item/tag/{tagName}/values", datasetId, TAG_NAME)) //
+                .andExpect(status().isOk()) //
+                .andExpect(jsonPath("$._embedded.stringList", is(List.of(text))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "null", "\"STRING\"" })
+    void addItemTagLongText(String type) throws Exception {
+        // Given
+        Integer datasetId = createDataset();
+        Integer itemId = addItem(datasetId, FILE_NAME);
+
+        // When
+        Integer tagId = addItemTag(datasetId, itemId, TAG_NAME, type, "\"" + "a".repeat(300) + "\"");
+
+        // Then: it is cut, and it is the same tag as the text that is already cut
+        String cutText = "\"" + "a".repeat(255) + "\"";
+        assertThat(findTagValues(datasetId, itemId, TAG_NAME)).containsExactly(cutText);
+        assertThat(addItemTag(datasetId, itemId, TAG_NAME, type, cutText)).isEqualTo(tagId);
+    }
+
+    @Test
     void addItemTagInvalid() throws Exception {
         // Given
         String json = objectMapper.writeValueAsString(new TagEntityRepresentation(TAG_ID, null, TAG_VALUE));
@@ -900,6 +976,74 @@ public class DatasetControllerIT {
 
         // Then: the photo has its new name, and the rest of its files are still there
         assertThat(files()).hasSize(3).isEqualTo(files);
+    }
+
+    @Test
+    void createTagInfoOnlyWithNameAndType() throws Exception {
+        // When
+        Integer tagInfoId = createTagInfo("{\"tagName\":\"rating\",\"type\":\"LONG\"}");
+
+        // Then
+        mvc.perform(get("/api/tag-info/{tagInfoId}", tagInfoId)) //
+                .andExpect(status().isOk()) //
+                .andExpect(jsonPath("$.internal", is(false))) //
+                .andExpect(jsonPath("$.sortable", is(false))) //
+                .andExpect(jsonPath("$.showInHelp", is(false)));
+    }
+
+    @Test
+    void tagInfoRepeated() throws Exception {
+        // Given
+        createTagInfo("{\"tagName\":\"rating\",\"type\":\"LONG\",\"alias\":\"stars\"}");
+        Integer tagInfoId = createTagInfo("{\"tagName\":\"person\",\"type\":\"STRING\",\"alias\":\"who\"}");
+        String sameName = "{\"tagName\":\"rating\",\"type\":\"STRING\"}";
+        String sameAlias = "{\"tagName\":\"score\",\"type\":\"STRING\",\"alias\":\"stars\"}";
+
+        // When / Then
+        for (MockHttpServletRequestBuilder request : List.of(post("/api/tag-info"),
+                put("/api/tag-info/{tagInfoId}", tagInfoId))) {
+            mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(sameName)) //
+                    .andExpect(status().isConflict()) //
+                    .andExpect(jsonPath("$.message").value("Tag name=rating already exists"));
+            mvc.perform(request.content(sameAlias)) //
+                    .andExpect(status().isConflict()) //
+                    .andExpect(jsonPath("$.message").value("Tag alias=stars already exists"));
+        }
+        // it does not exist, and this goes before any conflict
+        mvc.perform(put("/api/tag-info/{tagInfoId}", 999).contentType(MediaType.APPLICATION_JSON).content(sameName)) //
+                .andExpect(status().isNotFound()) //
+                .andExpect(jsonPath("$.message").value("TagInfo id=999 not found"));
+
+        // When / Then: with its own name and its own alias, it is not repeated
+        mvc.perform(put("/api/tag-info/{tagInfoId}", tagInfoId).contentType(MediaType.APPLICATION_JSON) //
+                .content("{\"tagName\":\"person\",\"type\":\"STRING\",\"alias\":\"who\",\"sortable\":true}")) //
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/tag-info/{tagInfoId}", tagInfoId)) //
+                .andExpect(jsonPath("$.tagName", is("person"))) //
+                .andExpect(jsonPath("$.alias", is("who"))) //
+                .andExpect(jsonPath("$.sortable", is(true)));
+    }
+
+    @Test
+    void findFavorites() throws Exception {
+        // Given: a favorite photo of this user in each dataset, one of another user, and one that is of nobody
+        Integer datasetId = createDataset();
+        Integer otherDatasetId = JsonPath.read(mvc.perform(post("/api/dataset") //
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"other\"}")) //
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        Integer itemId = addItem(datasetId, "b.png", "image/png", redImage("png"));
+        Integer otherItemId = addItem(otherDatasetId, "a.jpg", "image/jpeg", getItemContent(FILE_NAME));
+        Integer itemIdOfAnotherUser = addItem(datasetId, "c.gif", "image/gif", redImage("gif"));
+        addItem(datasetId, "d.jpg", "image/jpeg", redImage("jpg"));
+        addItemTag(datasetId, itemId, "favorite", "anonymousUser");
+        addItemTag(otherDatasetId, otherItemId, "favorite", "anonymousUser");
+        addItemTag(datasetId, itemIdOfAnotherUser, "favorite", "anna");
+
+        // When / Then
+        mvc.perform(get("/api/user/favorite?sort=filename")) //
+                .andExpect(status().isOk()) //
+                .andExpect(jsonPath("$.page.totalElements", is(2))) //
+                .andExpect(jsonPath("$._embedded.itemRepresentationList[*].id", is(List.of(otherItemId, itemId))));
     }
 
     @Test
@@ -1144,6 +1288,37 @@ public class DatasetControllerIT {
                 .andExpect(status().isCreated()) //
                 .andExpect(jsonPath("$.id").exists()) //
                 .andDo(log())
+                .andReturn();
+
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+    }
+
+    /** With the type and the value as they are written in JSON. */
+    private Integer addItemTag(Integer datasetId, Integer itemId, String tagName, String type, String value)
+            throws Exception {
+        MvcResult result = mvc.perform(post("/api/dataset/{datasetId}/item/{itemId}/tag", datasetId, itemId) //
+                .contentType(MediaType.APPLICATION_JSON) //
+                .content("{\"name\":\"%s\",\"type\":%s,\"value\":%s}".formatted(tagName, type, value))) //
+                .andExpect(status().isCreated()) //
+                .andReturn();
+
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+    }
+
+    /** The values of an item for a tag, as they are written in JSON. */
+    private List<String> findTagValues(Integer datasetId, Integer itemId, String tagName) throws Exception {
+        MvcResult result = mvc.perform(get("/api/dataset/{datasetId}/item/{itemId}", datasetId, itemId)) //
+                .andExpect(status().isOk()) //
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("tags").valueStream() //
+                .filter(tag -> tagName.equals(tag.get("name").asString())) //
+                .map(tag -> tag.get("value").toString()).toList();
+    }
+
+    private Integer createTagInfo(String json) throws Exception {
+        MvcResult result = mvc.perform(post("/api/tag-info") //
+                .contentType(MediaType.APPLICATION_JSON).content(json)) //
+                .andExpect(status().isCreated()) //
                 .andReturn();
 
         return JsonPath.read(result.getResponse().getContentAsString(), "$.id");
