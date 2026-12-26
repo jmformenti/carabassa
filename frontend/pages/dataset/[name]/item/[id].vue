@@ -944,6 +944,7 @@ export default {
       this.deletingItem = true
       try {
         await this.$carabassa.deleteItem(this.item)
+        this.datasetStore.removeListItem(this.item.id)
         this.deleteItemDialog = false
         this.$router.back()
       } catch (err) {

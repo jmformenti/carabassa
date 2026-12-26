@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import ItemDetailPage from '~/pages/dataset/[name]/item/[id].vue'
+import DatasetPage from '~/pages/dataset/[name]/index.vue'
 import { useAuthStore } from '~/stores/auth'
 import { useDatasetStore } from '~/stores/dataset'
 
@@ -297,6 +298,36 @@ describe('Item detail page', () => {
       await vi.waitFor(() => expect(back).toHaveBeenCalledTimes(1))
       expect(deleteItem).toHaveBeenCalledTimes(1)
       expect(deleteItem).toHaveBeenCalledWith(expect.objectContaining({ id: 6, datasetId: DATASET.id }))
+    })
+
+    it('is not in the list when going back to it', async () => {
+      const others = [{ ...makeItem(), id: 5 }, { ...makeItem(), id: 7 }]
+      const getItems = vi.spyOn(carabassa, 'getItems').mockResolvedValue({
+        _embedded: { itemRepresentationList: [others[0], makeItem(), others[1]] },
+        page: { size: 24, totalElements: 3, totalPages: 1, number: 0 }
+      })
+      const openList = async () => {
+        useDatasetStore().dataset = { ...DATASET }
+        useDatasetStore().datasetsLoaded = true
+        wrapper = await mountSuspended(DatasetPage, { route: `/dataset/${DATASET.name}`, attachTo: document.body })
+      }
+      const shownIds = () => wrapper.findAll('.v-col[title]').map(tile => Number(tile.attributes('title').split(' - ')[0]))
+      await openList()
+      await vi.waitFor(() => expect(shownIds()).toEqual([5, 6, 7]))
+      wrapper.unmount()
+      await mountWithItem()
+      vi.spyOn(carabassa, 'deleteItem').mockResolvedValue()
+      const back = vi.spyOn(useRouter(), 'back').mockImplementation(() => {})
+      await openDeleteItemDialog()
+      dialogButton('Delete').click()
+      await vi.waitFor(() => expect(back).toHaveBeenCalledTimes(1))
+      wrapper.unmount()
+
+      await openList()
+
+      await vi.waitFor(() => expect(shownIds()).toEqual([5, 7]))
+      expect(wrapper.text()).toContain('2 found')
+      expect(getItems).toHaveBeenCalledTimes(1)
     })
 
     it('stays on the page and shows the reason when deleting fails', async () => {

@@ -3,6 +3,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import DefaultLayout from '~/layouts/default.vue'
 import { useAuthStore } from '~/stores/auth'
+import { useDatasetStore } from '~/stores/dataset'
 
 const tokenExpiringAt = (seconds) => `h.${btoa(JSON.stringify({ exp: seconds }))}.s`
 
@@ -66,6 +67,62 @@ describe('API client', () => {
 
     expect(localStorage.getItem('carabassa_auth')).toBeNull()
     await vi.waitFor(() => expect(window.location.pathname).toBe('/login'))
+  })
+
+  it('asks for all the pages of the datasets', async () => {
+    await logIn('h.e30.s')
+    const datasets = Array.from({ length: 230 }, (_, i) => ({ id: i + 1, name: `dataset-${i + 1}` }))
+    fetchMock.mockImplementation(async (url) => {
+      const { searchParams } = new URL(String(url), 'http://localhost')
+      const page = Number(searchParams.get('page') ?? 0)
+      const size = Number(searchParams.get('size') ?? 20)
+      return jsonResponse(200, {
+        _embedded: { datasetEntityRepresentationList: datasets.slice(page * size, (page + 1) * size) },
+        page: { size, totalElements: 230, totalPages: Math.ceil(230 / size), number: page }
+      })
+    })
+
+    expect(await useNuxtApp().$carabassa.getDatasets()).toEqual(datasets)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('gives the reason of the server as the message of an error, with the rest of the answer', async () => {
+    await logIn('h.e30.s')
+    useDatasetStore().dataset = { id: 7, name: 'holidays' }
+    const carabassa = useNuxtApp().$carabassa
+    fetchMock.mockImplementation(async () => jsonResponse(400, { message: 'Password is required' }))
+
+    for (const request of [
+      () => carabassa.createUser({}),
+      () => carabassa.getItems(0, 24),
+      () => carabassa.deleteItem({ id: 1, datasetId: 7 }),
+      () => carabassa.deleteItemTag({ id: 1, datasetId: 7 }, 2),
+      () => carabassa.itemExists('hash'),
+      () => carabassa.addItem(new File(['a'], 'a.jpg'))
+    ]) {
+      const error = await request().catch(err => err)
+      expect(error.message).toBe('Password is required')
+      expect(error).toMatchObject({ status: 400, data: { message: 'Password is required' }, response: { status: 400 } })
+    }
+  })
+
+  it('gives the code of an error that has no reason, as when a proxy answers', async () => {
+    await logIn('h.e30.s')
+    useDatasetStore().dataset = { id: 7, name: 'holidays' }
+    fetchMock.mockImplementation(async () => new Response('<html></html>', { status: 502, statusText: 'Bad Gateway' }))
+
+    await expect(useNuxtApp().$carabassa.deleteItem({ id: 1, datasetId: 7 })).rejects.toThrow(/^Error 502 Bad Gateway$/)
+  })
+
+  it('knows that a photo exists or is repeated by the code of the answer', async () => {
+    await logIn('h.e30.s')
+    useDatasetStore().dataset = { id: 7, name: 'holidays' }
+    const carabassa = useNuxtApp().$carabassa
+    fetchMock.mockImplementation(async (url, { method }) =>
+      jsonResponse(method === 'POST' ? 409 : 404, { message: 'Any reason' }))
+
+    expect(await carabassa.itemExists('hash')).toBe(false)
+    await expect(carabassa.addItem(new File(['a'], 'a.jpg'))).rejects.toMatchObject({ message: 'Duplicate', isDuplicate: true })
   })
 })
 

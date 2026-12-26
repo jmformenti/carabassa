@@ -48,14 +48,14 @@
             </div>
             <v-spacer />
             <v-btn
-              v-if="selectedIds.length > 0"
+              v-if="selectedItems.length > 0"
               color="orange-darken-2"
               variant="tonal"
               prepend-icon="mdi-trash-can-outline"
               class="ml-2"
               @click="confirmBulkDelete"
             >
-              Delete ({{ selectedIds.length }})
+              Delete ({{ selectedItems.length }})
             </v-btn>
             <v-btn
               v-if="allowUpload"
@@ -73,7 +73,7 @@
         <ItemList
           :items="items"
           :searched="searched"
-          :loading="waitingResults"
+          :loading="loading"
           :selectable="true"
           :selected-items="selectedIds"
           @select="expandItem"
@@ -85,7 +85,20 @@
         <v-row>
           <v-col>
             <div
-              v-if="leftItems > 0"
+              v-if="moreFailed"
+              class="text-body-medium text-center mt-4"
+            >
+              Could not load more items.
+              <v-btn
+                variant="text"
+                color="orange-darken-2"
+                @click="loadMore"
+              >
+                Retry
+              </v-btn>
+            </div>
+            <div
+              v-else-if="leftItems > 0"
               class="text-body-medium text-center mt-4"
             >
               {{ leftItems }} items left
@@ -120,7 +133,7 @@
     <ImportDialog
       v-if="allowUpload"
       v-model="importDialog"
-      @imported="onImported"
+      @imported="getItems"
     />
 
     <v-dialog
@@ -154,7 +167,7 @@
     >
       <v-card>
         <v-card-title>Delete items</v-card-title>
-        <v-card-text>Are you sure you want to delete {{ selectedIds.length }} selected items?</v-card-text>
+        <v-card-text>Are you sure you want to delete {{ selectedItems.length }} selected items?</v-card-text>
         <v-card-actions>
           <v-spacer />
           <v-btn
@@ -180,6 +193,8 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDatasetStore } from '../stores/dataset'
+
+const DEFAULT_SORT = 'archiveTime,desc'
 
 const props = defineProps({
   title: {
@@ -207,7 +222,7 @@ const props = defineProps({
 const route = useRoute()
 const router = useRouter()
 const datasetStore = useDatasetStore()
-const { $carabassa } = useNuxtApp()
+const { $carabassa, $notification } = useNuxtApp()
 const { isFavorite } = useItemActions()
 
 // Use fixedSearch if provided, otherwise route search
@@ -216,10 +231,12 @@ const effectiveSearch = computed(() => {
   if (props.fixedSearch) return props.fixedSearch
   return route.query.search || ''
 })
+const effectiveSort = computed(() => route.query.sort || DEFAULT_SORT)
 
 const storedState = datasetStore.listState
 const isSameList = String(storedState.datasetName ?? '') === String(route.params.name ?? '') &&
   !!storedState.isFavorites === !!props.favorites &&
+  storedState.sort === effectiveSort.value &&
   (props.favorites || String(storedState.searchString ?? '') === String(effectiveSearch.value ?? ''))
 
 const initialState = isSameList
@@ -228,29 +245,19 @@ const initialState = isSameList
     datasetName: route.params.name,
     isFavorites: !!props.favorites,
     items: [],
-    currentPage: 0,
     totalItems: 0,
-    totalPages: 0,
     searchString: effectiveSearch.value,
-    sortField: 'archiveTime',
-    sortDirection: 'desc',
     scrollPosition: 0,
     searched: false
   }
 
 const searchString = ref(initialState.searchString)
-const totalItems = ref(initialState.totalItems)
-const items = ref([...initialState.items])
-const currentPage = ref(initialState.currentPage)
-const pageSize = ref(24)
-const totalPages = ref(initialState.totalPages)
 const searched = ref(initialState.searched)
 const overlay = ref(false)
 const selectedItem = ref(null)
 const deleteDialog = ref(false)
-const waitingResults = ref(false)
-const selectedSortField = ref(initialState.sortField)
-const selectedSortDirection = ref(initialState.sortDirection)
+const selectedSortField = ref('')
+const selectedSortDirection = ref('')
 const searchError = ref(null)
 
 const selectedIds = ref([])
@@ -262,78 +269,49 @@ const hasDataset = computed(() => props.favorites || !!datasetStore.dataset)
 const datasetsLoaded = computed(() => datasetStore.datasetsLoaded)
 const showNoDatasetMessage = computed(() => datasetStore.datasetsLoaded && !hasDataset.value)
 
-const leftItems = computed(() => {
-  const left = totalItems.value - (currentPage.value + 1) * pageSize.value
-  return left > 0 ? left : 0
-})
+const combinedSort = computed(() => `${selectedSortField.value},${selectedSortDirection.value}`)
+
+const { items, totalItems, loading, moreFailed, leftItems, hasMore, clear, reload, loadMore, remove } = useItemPages(
+  (page, size) => props.favorites
+    ? $carabassa.getFavorites(page, size, combinedSort.value)
+    : $carabassa.getItems(page, size, effectiveSearch.value, combinedSort.value),
+  initialState
+)
+
+// Only the items of the list, although others were selected in a previous search
+const selectedItems = computed(() => items.value.filter(item => selectedIds.value.includes(item.id)))
 
 const selectedIndex = computed(() => items.value.indexOf(selectedItem.value))
 const hasPrevious = computed(() => selectedIndex.value > 0)
-const hasNext = computed(() => selectedIndex.value < items.value.length - 1 || currentPage.value + 1 < totalPages.value)
-
-const combinedSort = computed(() => `${selectedSortField.value},${selectedSortDirection.value}`)
+const hasNext = computed(() => selectedIndex.value < items.value.length - 1 || hasMore.value)
 
 const getItems = async () => {
-  if (!hasDataset.value || waitingResults.value) return
-  const requestedPage = currentPage.value
-  waitingResults.value = true
   searchError.value = null
+  searched.value = false
+  if (!hasDataset.value) {
+    clear()
+    return
+  }
   try {
-    const data = props.favorites
-      ? await $carabassa.getFavorites(requestedPage, pageSize.value, combinedSort.value)
-      : await $carabassa.getItems(requestedPage, pageSize.value, effectiveSearch.value, combinedSort.value)
-    if (data._embedded) {
-      totalItems.value = data.page.totalElements
-      totalPages.value = data.page.totalPages
-      const incoming = data._embedded.itemRepresentationList
-      if (requestedPage === 0) {
-        items.value = incoming
-      } else {
-        items.value.push(...incoming)
-      }
-      const seenIds = new Set()
-      items.value = items.value.filter((item) => {
-        if (seenIds.has(item.id)) return false
-        seenIds.add(item.id)
-        return true
-      })
-      
-      datasetStore.setListState({
-        datasetName: props.favorites ? null : (route.params.name || null),
-        isFavorites: !!props.favorites,
-        items: [...items.value],
-        totalItems: totalItems.value,
-        totalPages: totalPages.value,
-        searched: true,
-        currentPage: requestedPage
-      })
-    } else if (requestedPage === 0) {
-      items.value = []
-      totalItems.value = 0
-      totalPages.value = 0
-    }
-    searched.value = true
+    if (await reload()) searched.value = true
   } catch (err) {
-    if (err.data && err.data.message) {
-      searchError.value = err.data.message
-    } else {
-      searchError.value = 'An error occurred while searching.'
-    }
+    searchError.value = err.data?.message || 'An error occurred while searching.'
     console.error(err)
-  } finally {
-    waitingResults.value = false
   }
 }
 
-const reset = () => {
-  currentPage.value = 0
-  totalItems.value = 0
-  totalPages.value = 0
-  items.value = []
-  searched.value = false
-  datasetStore.resetListState()
-  datasetStore.setListState({ datasetName: route.params.name || null })
-}
+// The list is shown again as it is now when the user comes back to it
+watch([items, totalItems, searched], () => {
+  datasetStore.setListState({
+    datasetName: route.params.name || null,
+    isFavorites: props.favorites,
+    searchString: effectiveSearch.value,
+    sort: combinedSort.value,
+    items: [...items.value],
+    totalItems: totalItems.value,
+    searched: searched.value
+  })
+}, { deep: 1 })
 
 const search = async () => {
   if (!hasDataset.value) return
@@ -345,9 +323,10 @@ const search = async () => {
   
   query.sort = combinedSort.value
   
+  // A different search or order is loaded when the URL changes: here, only the same one again
+  const isSameSearch = (query.search ?? '') === effectiveSearch.value && query.sort === effectiveSort.value
   await router.push({ query })
-  reset()
-  getItems()
+  if (isSameSearch) getItems()
 }
 
 const expandItem = (item) => {
@@ -365,9 +344,8 @@ const previousImage = () => {
 const nextImage = async () => {
   if (selectedIndex.value < items.value.length - 1) {
     selectedItem.value = items.value[selectedIndex.value + 1]
-  } else if (currentPage.value + 1 < totalPages.value) {
-    currentPage.value++
-    await getItems()
+  } else if (hasMore.value) {
+    await loadMore()
     if (items.value.length > selectedIndex.value + 1) {
       selectedItem.value = items.value[selectedIndex.value + 1]
     }
@@ -392,15 +370,11 @@ const deleteItem = async () => {
     await $carabassa.deleteItem(selectedItem.value)
     deleteDialog.value = false
     overlay.value = false
-    items.value = items.value.filter(i => i.id !== itemId)
-    totalItems.value--
+    remove([itemId])
     selectedItem.value = null
-    datasetStore.setListState({
-      items: [...items.value],
-      totalItems: totalItems.value
-    })
   } catch (err) {
-    console.error(err)
+    console.error('Error deleting item:', err)
+    $notification.alert('Failed to delete item: ' + (err.message || 'Unknown error'))
   }
 }
 
@@ -415,27 +389,8 @@ const toggleSelect = (item) => {
 
 const onToggleFavorite = (item) => {
   if (props.favorites && !isFavorite(item)) {
-    const previousLength = items.value.length
-    items.value = items.value.filter(i => i.id !== item.id)
-    const itemWasRemoved = items.value.length < previousLength
-
-    if (itemWasRemoved) {
-      totalItems.value = Math.max(0, totalItems.value - 1)
-    }
-
-    selectedIds.value = selectedIds.value.filter(id => id !== item.id)
-
-    datasetStore.setListState({
-      items: [...items.value],
-      totalItems: totalItems.value,
-      selectedIds: [...selectedIds.value]
-    })
+    remove([item.id])
   }
-}
-
-const onImported = () => {
-  reset()
-  getItems()
 }
 
 const confirmBulkDelete = () => {
@@ -444,63 +399,51 @@ const confirmBulkDelete = () => {
 
 const deleteSelectedItems = async () => {
   deletingBulk.value = true
-  try {
-    for (const id of selectedIds.value) {
-      const item = items.value.find(candidate => candidate.id === id)
-      if (item) {
-        await $carabassa.deleteItem(item)
-      }
+  const selected = selectedItems.value
+  const failures = []
+  for (const item of selected) {
+    try {
+      await $carabassa.deleteItem(item)
+    } catch (err) {
+      console.error('Error deleting item:', err)
+      failures.push({ id: item.id, reason: err.message || 'Unknown error' })
     }
-    items.value = items.value.filter(item => !selectedIds.value.includes(item.id))
-    totalItems.value -= selectedIds.value.length
-    selectedIds.value = []
-    bulkDeleteDialog.value = false
-    datasetStore.setListState({
-      items: [...items.value],
-      totalItems: totalItems.value
-    })
-  } catch (err) {
-    console.error('Error deleting items:', err)
-  } finally {
-    deletingBulk.value = false
+  }
+  selectedIds.value = failures.map(failure => failure.id)
+  remove(selected.map(item => item.id).filter(id => !selectedIds.value.includes(id)))
+  bulkDeleteDialog.value = false
+  deletingBulk.value = false
+  if (failures.length > 0) {
+    $notification.alert(`Failed to delete ${failures.length} of ${selected.length} items: ${failures[0].reason}`)
   }
 }
 
-const enableInfiniteScroll = () => {
-  window.onscroll = () => {
-    const bottomOfWindow = Math.ceil(document.documentElement.scrollTop + window.innerHeight) >= document.documentElement.offsetHeight
-    if (bottomOfWindow && !waitingResults.value && currentPage.value + 1 < totalPages.value) {
-      currentPage.value++
-      getItems()
-    }
-  }
+const loadMoreAtTheEnd = () => {
+  const bottomOfWindow = Math.ceil(document.documentElement.scrollTop + window.innerHeight) >= document.documentElement.offsetHeight
+  if (bottomOfWindow && !moreFailed.value) loadMore()
 }
+
+// The end can still be in sight with the new items, and then there is nothing to scroll:
+// in a tall window, or when a page brings only a few
+watch([items, searched], () => {
+  if (searched.value) loadMoreAtTheEnd()
+}, { deep: 1, flush: 'post' })
 
 const applySortFromRoute = () => {
-  if (route.query.sort) {
-    const [field, direction] = route.query.sort.split(',')
-    selectedSortField.value = field
-    selectedSortDirection.value = direction || 'desc'
-  } else {
-    selectedSortField.value = 'archiveTime'
-    selectedSortDirection.value = 'desc'
-  }
-  datasetStore.setListState({
-    sortField: selectedSortField.value,
-    sortDirection: selectedSortDirection.value
-  })
+  const [field, direction] = effectiveSort.value.split(',')
+  selectedSortField.value = field
+  selectedSortDirection.value = direction || 'desc'
 }
+applySortFromRoute()
 
 onMounted(async () => {
-  enableInfiniteScroll()
-  
+  window.onscroll = loadMoreAtTheEnd
+
   watch(() => datasetStore.datasetsLoaded, (loaded) => {
     if (loaded && !props.favorites) {
       selectDatasetFromRoute()
     }
   }, { immediate: true })
-
-  applySortFromRoute()
 
   if (props.favorites) {
     if (items.value.length === 0) {
@@ -519,9 +462,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   datasetStore.setListState({
-    scrollPosition: window.pageYOffset || document.documentElement.scrollTop,
-    searchString: searchString.value,
-    datasetName: route.params.name
+    scrollPosition: window.pageYOffset || document.documentElement.scrollTop
   })
   window.onscroll = null
   window.removeEventListener('keydown', handleKeyDown)
@@ -543,15 +484,11 @@ watch(() => route.params.name, (newName) => {
   if (newName && !props.favorites) selectDatasetFromRoute()
 })
 
-watch(() => route.query.sort, () => {
-  applySortFromRoute()
-}, { immediate: true })
-
-watch(effectiveSearch, (newSearch) => {
+watch([effectiveSearch, effectiveSort], ([newSearch]) => {
   if (!props.fixedSearch) {
     searchString.value = newSearch
   }
-  reset()
+  applySortFromRoute()
   getItems()
 })
 
@@ -561,13 +498,9 @@ watch(overlay, (val) => {
 
 watch(() => datasetStore.dataset, (newVal) => {
   if (newVal && !props.favorites) {
-    reset()
     getItems()
   }
 })
 
-watch(() => props.favorites, () => {
-  reset()
-  getItems()
-})
+watch(() => props.favorites, getItems)
 </script>

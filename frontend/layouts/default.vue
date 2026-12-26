@@ -207,32 +207,20 @@ export default {
     'authStore.isAuthenticated': {
       immediate: true,
       handler: async function (isAuth) {
-        if (isAuth && !this.datasetStore.datasetsLoaded) {
-          const data = await this.$carabassa.getDatasets()
-          this.datasets = data
-          await this.initDataset()
-          this.datasetStore.datasetsLoaded = true
-          console.log('datasetsLoaded set to true')
-        }
-        if (isAuth) {
-          this.scheduleSessionWarning()
-        } else {
+        if (!isAuth) {
           this.clearSessionTimers()
+          return
         }
+        this.scheduleSessionWarning()
+        this.datasets = await this.$carabassa.getDatasets()
+        await this.initDataset()
+        this.datasetStore.datasetsLoaded = true
       }
     }
   },
 
   mounted () {
     this.updatePwaDebugVisibility()
-    if (this.$route.path === '/login' || !this.authStore.isAuthenticated) return
-    this.$carabassa.getDatasets()
-      .then(async data => {
-        this.datasets = data
-        await this.initDataset()
-        this.datasetStore.datasetsLoaded = true
-      })
-    this.scheduleSessionWarning()
   },
 
   beforeUnmount () {
@@ -278,21 +266,9 @@ export default {
           this.datasetStore.dataset = null
         }
       } else {
-        const preferredDatasetName = this.authStore.defaultDataset
-        const preferredDataset = preferredDatasetName
-          ? this.datasets.find(dataset => dataset.name === preferredDatasetName)
-          : null
-
-        if (preferredDataset) {
-          this.datasetStore.dataset = preferredDataset
-          if (this.$route.path !== '/login') {
-            this.changeDataset(preferredDataset)
-          }
-          return
-        }
-
-        // On root or login, pick the first dataset
-        this.datasetStore.dataset = this.datasets[0]
+        // Only the index page opens it: any other page stays where it is
+        const preferredDataset = this.datasets.find(dataset => dataset.name === this.authStore.defaultDataset)
+        this.datasetStore.dataset = preferredDataset ?? this.datasets[0]
       }
     },
 

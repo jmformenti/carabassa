@@ -3,6 +3,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import DatasetPage from '~/pages/dataset/[name]/index.vue'
 import FavoritesPage from '~/pages/favorites.vue'
+import AskPage from '~/pages/ask.vue'
 import { useAuthStore } from '~/stores/auth'
 import { useDatasetStore } from '~/stores/dataset'
 
@@ -69,18 +70,49 @@ describe('Item list', () => {
   }
 
   const pressKey = (key) => window.dispatchEvent(new KeyboardEvent('keydown', { key }))
+  const scrollToTheEnd = () => {
+    document.documentElement.scrollTop = document.documentElement.offsetHeight - window.innerHeight
+    window.dispatchEvent(new Event('scroll'))
+  }
+
+  const notification = () => document.querySelector('#awn-toast-container')?.textContent ?? ''
+
+  // A server with these items, which answers page by page and really deletes them
+  const mockServer = (items) => {
+    let stored = items
+    const getItems = vi.spyOn(carabassa, 'getItems').mockImplementation(async (page, size) =>
+      itemPage(stored.slice(page * size, (page + 1) * size), stored.length, Math.ceil(stored.length / size)))
+    const deleteItem = vi.spyOn(carabassa, 'deleteItem').mockImplementation(async ({ id }) => {
+      stored = stored.filter(item => item.id !== id)
+    })
+    const addFirst = (newItems) => { stored = [...newItems, ...stored] }
+    return { getItems, deleteItem, addFirst, storedIds: () => stored.map(item => item.id) }
+  }
+
+  const askedPages = (getItems) => getItems.mock.calls.map(([page]) => page)
+
+  const deleteFromTheList = async (id) => {
+    await tile(id).find('.mdi-delete').trigger('click')
+    await vi.waitFor(() => expect(activeDialogButton('Delete')).toBeTruthy())
+    activeDialogButton('Delete').click()
+  }
 
   beforeEach(() => {
     carabassa = useNuxtApp().$carabassa
     useAuthStore().setSession({ token: 'token', username: 'alice', role: 'USER' })
     useDatasetStore().$reset()
     mockTagInfos()
+    // The simulated browser measures nothing: here the items are in rows of 6, each row 400 px high
+    vi.spyOn(document.documentElement, 'offsetHeight', 'get').mockImplementation(() =>
+      Math.ceil(document.querySelectorAll('.v-col[title]').length / 6) * 400)
+    document.documentElement.scrollTop = 0
   })
 
   afterEach(() => {
     wrapper?.unmount()
     wrapper = undefined
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   describe('opening the dataset', () => {
@@ -135,6 +167,68 @@ describe('Item list', () => {
       expect(getItems).toHaveBeenLastCalledWith(0, PAGE_SIZE, '', 'size,asc')
       expect(shownIds()).toEqual([1, 2, 3])
     })
+
+    it('shows the last search when the answer of an earlier one comes later', async () => {
+      const answers = {}
+      vi.spyOn(carabassa, 'getItems').mockImplementation((page, size, search) =>
+        search ? new Promise((resolve) => { answers[search] = resolve }) : Promise.resolve(itemPage(makeItems(1, 3), 3)))
+      await mountDataset()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('3 found'))
+
+      await typeSearch('person:Anna')
+      await vi.waitFor(() => expect(answers['person:Anna']).toBeTruthy())
+      await typeSearch('person:Joan')
+      await vi.waitFor(() => expect(answers['person:Joan']).toBeTruthy())
+      answers['person:Joan'](itemPage([makeItem(20)], 1))
+      await vi.waitFor(() => expect(shownIds()).toEqual([20]))
+      answers['person:Anna'](itemPage(makeItems(10, 11), 2))
+      await flushPromises()
+
+      expect(shownIds()).toEqual([20])
+      expect(wrapper.text()).toContain('1 found')
+    })
+
+    it('asks for each search once, also when the same one is repeated', async () => {
+      const { getItems } = mockServer(makeItems(1, 3))
+      await mountDataset()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('3 found'))
+      expect(getItems).toHaveBeenCalledTimes(1)
+
+      await typeSearch('person:Anna')
+      await vi.waitFor(() => expect(currentQuery().search).toBe('person:Anna'))
+      await flushPromises()
+      expect(getItems).toHaveBeenCalledTimes(2)
+
+      await typeSearch('person:Anna')
+      await flushPromises()
+      expect(getItems).toHaveBeenCalledTimes(3)
+    })
+
+    it('loads the list again when going back to the previous search or order', async () => {
+      const { getItems } = mockServer(makeItems(1, 3))
+      await mountDataset(`/dataset/${DATASET.name}?sort=size,asc`)
+      await vi.waitFor(() => expect(wrapper.text()).toContain('3 found'))
+
+      await router().push({ query: { sort: 'size,desc' } })
+
+      await vi.waitFor(() => expect(getItems).toHaveBeenCalledTimes(2))
+      expect(getItems).toHaveBeenLastCalledWith(0, PAGE_SIZE, '', 'size,desc')
+    })
+
+    it('counts as selected only the items of the new list', async () => {
+      vi.spyOn(carabassa, 'getItems').mockImplementation(async (page, size, search) =>
+        search ? itemPage(makeItems(2, 5), 4) : itemPage(makeItems(1, 3), 3))
+      await mountDataset()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('3 found'))
+      await tile(1).find('.selection-overlay').trigger('click')
+      await tile(2).find('.selection-overlay').trigger('click')
+      expect(wrapper.text()).toContain('Delete (2)')
+
+      await typeSearch('person:Anna')
+
+      await vi.waitFor(() => expect(wrapper.text()).toContain('4 found'))
+      expect(wrapper.text()).toContain('Delete (1)')
+    })
   })
 
   describe('sorting', () => {
@@ -185,15 +279,126 @@ describe('Item list', () => {
       await mountDataset()
       await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
 
-      window.dispatchEvent(new Event('scroll'))
+      scrollToTheEnd()
       await vi.waitFor(() => expect(shownIds()).toHaveLength(47))
-      window.dispatchEvent(new Event('scroll'))
+      scrollToTheEnd()
       await vi.waitFor(() => expect(shownIds()).toHaveLength(50))
-      window.dispatchEvent(new Event('scroll'))
+      scrollToTheEnd()
       await flushPromises()
 
       expect(shownIds()).toEqual(makeItems(1, 50).map(item => item.id))
       expect(getItems.mock.calls.map(call => call[0])).toEqual([0, 1, 2])
+    })
+
+    it('loads the pages that a tall window needs, without any scroll', async () => {
+      vi.stubGlobal('innerHeight', 2560)
+      const { getItems } = mockServer(makeItems(1, 100))
+
+      await mountDataset()
+
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(48))
+      await flushPromises()
+      expect(askedPages(getItems)).toEqual([0, 1])
+      expect(wrapper.text()).toContain('52 items left')
+    })
+
+    it('shows every item after deleting some of them', async () => {
+      const { getItems, storedIds } = mockServer(makeItems(1, 60))
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
+      for (const [id, left] of [[1, 23], [2, 22], [3, 21]]) {
+        await deleteFromTheList(id)
+        await vi.waitFor(() => expect(shownIds()).toHaveLength(left))
+      }
+
+      // the first page brings only 3 new items, which do not add a row: the next one comes too
+      scrollToTheEnd()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(48))
+      scrollToTheEnd()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(57))
+      scrollToTheEnd()
+      await flushPromises()
+
+      expect(shownIds()).toEqual(storedIds())
+      expect(wrapper.text()).toContain('57 found')
+      expect(askedPages(getItems)).toEqual([0, 0, 1, 2])
+    })
+
+    it('goes on to the next page when one brings nothing new, as after many uploads of others', async () => {
+      const { getItems, addFirst } = mockServer(makeItems(1, 60))
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
+      addFirst(makeItems(101, 124))
+
+      scrollToTheEnd()
+
+      await vi.waitFor(() => expect(shownIds()).toEqual(makeItems(1, 48).map(item => item.id)))
+      expect(askedPages(getItems)).toEqual([0, 1, 2])
+      expect(wrapper.text()).toContain('84 found')
+    })
+
+    it('says that a page failed and loads it when asked to, not with the scroll', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { getItems } = mockServer(makeItems(1, 60))
+      await mountDataset()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('36 items left'))
+      getItems.mockRejectedValueOnce(new Error('Failed to fetch'))
+
+      scrollToTheEnd()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Could not load more items.'))
+      expect(wrapper.text()).not.toContain('items left')
+      scrollToTheEnd()
+      await flushPromises()
+      expect(askedPages(getItems)).toEqual([0, 1])
+      expect(shownIds()).toHaveLength(24)
+
+      await wrapper.findAll('.v-btn').find(button => button.text() === 'Retry').trigger('click')
+
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(48))
+      expect(wrapper.text()).not.toContain('Could not load more items.')
+      expect(wrapper.text()).toContain('12 items left')
+      scrollToTheEnd()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(60))
+      expect(askedPages(getItems)).toEqual([0, 1, 1, 2])
+    })
+  })
+
+  describe('coming back to the list', () => {
+    it('shows the items that were loaded, without asking for them again, and goes on from there', async () => {
+      const { getItems } = mockServer(makeItems(1, 60))
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
+      scrollToTheEnd()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(48))
+      wrapper.unmount()
+
+      await mountDataset()
+
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(48))
+      expect(wrapper.text()).toContain('60 found')
+      scrollToTheEnd()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(60))
+      expect(askedPages(getItems)).toEqual([0, 1, 2])
+      wrapper.unmount()
+
+      // now with every item loaded: there is nothing more to ask for
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(60))
+      scrollToTheEnd()
+      await flushPromises()
+      expect(askedPages(getItems)).toEqual([0, 1, 2])
+    })
+
+    it('asks for the items again when they were in another order', async () => {
+      const { getItems } = mockServer(makeItems(1, 3))
+      await mountDataset(`/dataset/${DATASET.name}?sort=size,asc`)
+      await vi.waitFor(() => expect(wrapper.text()).toContain('3 found'))
+      wrapper.unmount()
+
+      await mountDataset()
+
+      await vi.waitFor(() => expect(getItems).toHaveBeenCalledTimes(2))
+      expect(getItems).toHaveBeenLastCalledWith(0, PAGE_SIZE, '', 'archiveTime,desc')
     })
   })
 
@@ -292,6 +497,18 @@ describe('Item list', () => {
       expect(deleteItem).toHaveBeenCalledWith(expect.objectContaining({ id: 2, datasetId: DATASET.id }))
       expect(wrapper.text()).toContain('2 found')
     })
+
+    it('keeps the item and shows the reason when deleting fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(carabassa, 'deleteItem').mockRejectedValue(new Error('The disk is read-only'))
+      await openDeleteDialog()
+
+      activeDialogButton('Delete').click()
+
+      await vi.waitFor(() => expect(notification()).toContain('Failed to delete item: The disk is read-only'))
+      expect(shownIds()).toEqual([1, 2, 3])
+      expect(wrapper.text()).toContain('3 found')
+    })
   })
 
   describe('deleting several items', () => {
@@ -312,6 +529,30 @@ describe('Item list', () => {
       expect(deleteItem.mock.calls.map(([item]) => item.id).sort()).toEqual([1, 3])
       expect(wrapper.text()).toContain('2 found')
     })
+
+    it('deletes the others when one fails, keeps that one selected and says so', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { deleteItem } = mockServer(makeItems(1, 4))
+      const deleteFromServer = deleteItem.getMockImplementation()
+      deleteItem.mockImplementation(async (item) => {
+        if (item.id === 2) throw new Error('The disk is read-only')
+        return deleteFromServer(item)
+      })
+      await mountDataset()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('4 found'))
+      for (const id of [1, 2, 3]) await tile(id).find('.selection-overlay').trigger('click')
+
+      await wrapper.findAll('.v-btn').find(button => button.text() === 'Delete (3)').trigger('click')
+      await vi.waitFor(() => expect(activeDialogButton('Delete')).toBeTruthy())
+      activeDialogButton('Delete').click()
+
+      await vi.waitFor(() => expect(shownIds()).toEqual([2, 4]))
+      expect(notification()).toContain('Failed to delete 1 of 3 items: The disk is read-only')
+      expect(wrapper.text()).toContain('2 found')
+      expect(wrapper.text()).toContain('Delete (1)')
+      expect(tile(2).find('.mdi-checkbox-marked').exists()).toBe(true)
+      expect(activeDialogButton('Delete')).toBeUndefined()
+    })
   })
 
   describe('favourites page', () => {
@@ -331,6 +572,27 @@ describe('Item list', () => {
       await vi.waitFor(() => expect(shownIds()).toEqual([1, 3]))
       expect(deleteItemTag).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }), 102)
       expect(wrapper.text()).toContain('2 found')
+    })
+
+    it('loads the next pages, and leaves the dataset chosen for Ask', async () => {
+      const getFavorites = vi.spyOn(carabassa, 'getFavorites').mockImplementation(async (page) =>
+        page === 0 ? itemPage(makeItems(1, 24), 30, 2) : itemPage(makeItems(25, 30), 30, 2))
+      const askItems = vi.spyOn(carabassa, 'askItems').mockResolvedValue({ summary: 'Three photos.', items: [] })
+      useDatasetStore().dataset = { ...DATASET }
+      useDatasetStore().datasetsLoaded = true
+      await mountFavorites()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
+      scrollToTheEnd()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(30))
+      expect(getFavorites.mock.calls.map(([page]) => page)).toEqual([0, 1])
+      wrapper.unmount()
+
+      wrapper = await mountSuspended(AskPage, { route: '/ask', attachTo: document.body })
+      await wrapper.find('textarea').setValue('photos of Anna')
+      await wrapper.findAll('.v-btn').find(button => button.text() === 'Ask').trigger('click')
+
+      await vi.waitFor(() => expect(askItems).toHaveBeenCalledWith('photos of Anna'))
+      expect(useDatasetStore().dataset).toEqual(DATASET)
     })
   })
 })
