@@ -56,7 +56,8 @@ class SearchCriteriaParserTest {
                 "\"it\\\"s\"", "it\"s",
                 "\"a\\\\b\"", "a\\b",
                 "\"ends with \\\\\"", "ends with \\",
-                "\"C:\\photos\"", "C:\\photos");
+                "\"C:\\photos\"", "C:\\photos",
+                "\"a\\\nb\"", "a\\\nb");
 
         texts.forEach((quoted, expected) -> {
             SearchCriteria searchCriteria = SearchCriteriaParser.parse("place:" + quoted + " " + quoted + ":2 " + quoted);

@@ -230,9 +230,9 @@ const handleInput = async () => {
     const key = match[1] || match[2]
     let val = match[3]
 
-    // If the value is already quoted, strip the starting quote for filtering
+    // If the value is already quoted, read it as the server does for filtering
     if (val.startsWith('"')) {
-      val = val.substring(1)
+      val = val.substring(1).replace(/\\(["\\])/g, '$1')
     }
 
     // Find tag info

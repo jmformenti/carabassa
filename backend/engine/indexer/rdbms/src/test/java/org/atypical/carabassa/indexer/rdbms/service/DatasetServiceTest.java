@@ -836,7 +836,9 @@ public class DatasetServiceTest {
             "rating<3.5 | 1 4",
             "rating<=3.5 | 1 2 4",
             "rating<1e400 | 1 2 3 4",
-            "big:9007199254740993 | 1" })
+            "big:9007199254740993 | 1",
+            "big>9007199254740992 | 1",
+            "big<9007199254740993 | 2" })
     void findItemsSearchNumbers(String search, String expectedItems)
             throws EntityNotFoundException, IOException, EntityExistsException {
         // GIVEN
@@ -920,6 +922,23 @@ public class DatasetServiceTest {
             assertEquals(List.of(ids.get(0), ids.get(1), ids.get(2), ids.get(3)),
                     findAllPages(dataset, Sort.by(tagName).descending()), tagName);
         }
+    }
+
+    @Test
+    void findItemsSortedByTagAndThenByAnotherField()
+            throws EntityNotFoundException, IOException, EntityExistsException {
+        // GIVEN
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+        List<Long> ids = addItems(dataset, 3);
+        addTag(dataset, ids.get(0), "rating", 3L);
+        addTag(dataset, ids.get(0), "rating", 11L);
+        addTag(dataset, ids.get(1), "rating", 3L);
+        addTag(dataset, ids.get(2), "rating", 2L);
+        entityManager.flush();
+
+        // WHEN & THEN
+        assertEquals(List.of(ids.get(2), ids.get(1), ids.get(0)),
+                findAllPages(dataset, Sort.by("rating").ascending().and(Sort.by("filename").descending())));
     }
 
     @Test

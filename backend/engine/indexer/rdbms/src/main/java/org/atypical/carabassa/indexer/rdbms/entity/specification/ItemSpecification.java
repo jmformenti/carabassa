@@ -117,8 +117,9 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
         Subquery<String> subquery = query.subquery(String.class);
         Root<TagEntity> tag = subquery.from(TagEntity.class);
         Expression<String> text = tag.get(TagEntity_.TEXT_VALUE);
+        // only of the values that are not numbers, or it would break the ties before the next field to sort by
         return subquery.select(order.isAscending() ? builder.least(text) : builder.greatest(text))
-                .where(hasName(order, builder, root, tag));
+                .where(hasName(order, builder, root, tag), builder.isNull(numberOf(builder, tag)));
     }
 
     private Predicate hasName(Sort.Order order, CriteriaBuilder builder, Root<IndexedItemEntity> root, Root<TagEntity> tag) {
@@ -212,7 +213,12 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
                 if (number == null) {
                     throw new IllegalArgumentException("Invalid numeric value for operator " + op + ": " + tagValue);
                 }
-                subPredicates.add(compare(builder, numberOf(builder, subRoot), op, number.doubleValue()));
+                Expression<Long> longValue = subRoot.get(TagEntity_.LONG_VALUE);
+                // compared as a whole number if possible: as decimals, the biggest ones lose their last digits
+                subPredicates.add(builder.or(
+                        compare(builder, subRoot.<Double>get(TagEntity_.DOUBLE_VALUE), op, number.doubleValue()),
+                        isLong(number) ? compare(builder, longValue, op, number.longValueExact())
+                                : compare(builder, builder.toDouble(longValue), op, number.doubleValue())));
             }
         }
 

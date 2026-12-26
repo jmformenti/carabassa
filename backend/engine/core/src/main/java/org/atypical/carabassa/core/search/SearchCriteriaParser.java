@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 public class SearchCriteriaParser {
 
     // the possessive *+ keeps the text of the quotes out of the stack, whatever its length
-    private static final String QUOTED_REGEX = "\"((?:[^\"\\\\]|\\\\.)*+)\"";
+    private static final String QUOTED_REGEX = "\"((?:[^\"\\\\]|\\\\[\\s\\S])*+)\"";
     private static final String SEARCH_REGEX = "(?:" + QUOTED_REGEX + "|([^:<>=\\s]+))(?:\\s*(>=|<=|:|<|>)\\s*(?:"
             + QUOTED_REGEX + "|([^\\s]+)))?";
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { nextTick } from 'vue'
 import ItemSearch from '~/components/ItemSearch.vue'
@@ -52,28 +52,43 @@ describe('ItemSearch', () => {
     expect(events).toEqual([['update:modelValue', null], ['search']])
   })
 
-  it('writes a suggestion that contains quotes as the server understands it', async () => {
-    vi.spyOn(useNuxtApp().$carabassa, 'getItemTagValues').mockResolvedValue(['it"s', 'the "old" town', 'Girona'])
-    await mountSearch({}, [{ tagName: 'place', type: 'STRING' }])
-    const input = wrapper.find('#search-input')
-    const pick = async (typed, suggestion) => {
+  describe('suggestions of values that contain quotes', () => {
+    let input
+
+    beforeEach(async () => {
+      vi.spyOn(useNuxtApp().$carabassa, 'getItemTagValues').mockResolvedValue(['it"s', 'the "old" town', 'Girona'])
+      await mountSearch({}, [{ tagName: 'place', type: 'STRING' }])
+      input = wrapper.find('#search-input')
+    })
+
+    const findSuggestion = (text) => vi.waitFor(() => {
+      const option = [...document.querySelectorAll('.v-list-item')].find(item => item.textContent.trim() === text)
+      expect(option).toBeTruthy()
+      return option
+    })
+
+    it.each([
+      ['place:the', 'the "old" town', 'place:"the \\"old\\" town" '],
+      ['place:it', 'it"s', 'place:"it\\"s" '],
+      ['place:gi', 'Girona', 'place:Girona ']
+    ])('completes %s as the server understands it', async (typed, suggestion, expected) => {
       await input.setValue(typed)
-      const option = await vi.waitFor(() => {
-        const found = [...document.querySelectorAll('.v-list-item')].find(item => item.textContent.trim() === suggestion)
-        expect(found).toBeTruthy()
-        return found
-      })
+
+      const option = await findSuggestion(suggestion)
       option.click()
       await nextTick()
-    }
 
-    await pick('place:the', 'the "old" town')
-    expect(input.element.value).toBe('place:"the \\"old\\" town" ')
+      expect(input.element.value).toBe(expected)
+    })
 
-    await pick('place:it', 'it"s')
-    expect(input.element.value).toBe('place:"it\\"s" ')
+    it('are found again when the value is edited', async () => {
+      await input.setValue('place:"it\\"s"')
+      const beforeTheLastLetter = 'place:"it\\"'.length
+      input.element.setSelectionRange(beforeTheLastLetter, beforeTheLastLetter)
 
-    await pick('place:gi', 'Girona')
-    expect(input.element.value).toBe('place:Girona ')
+      await input.trigger('click')
+
+      await findSuggestion('it"s')
+    })
   })
 })
