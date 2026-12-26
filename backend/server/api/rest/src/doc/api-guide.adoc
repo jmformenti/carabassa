@@ -74,7 +74,7 @@ These are the most common status codes:
 |The resource does not exist
 
 |409
-|The request conflicts with existing data, such as a name that is already used or a photo that has already been uploaded
+|The request conflicts with existing data, such as a name that is already used or a photo that has already been uploaded, or a rule forbids it, such as deleting the last administrator
 
 |500
 |The server failed. The detail is in its log
