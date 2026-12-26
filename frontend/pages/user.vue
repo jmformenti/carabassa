@@ -215,18 +215,7 @@ const updateDefaultDataset = async () => {
   savingDefaultDataset.value = true
   try {
     await $carabassa.changeMyDefaultDataset(defaultDataset.value || null)
-    authStore.defaultDataset = defaultDataset.value || null
-    if (import.meta.client) {
-      localStorage.setItem(
-        'carabassa_auth',
-        JSON.stringify({
-          token: authStore.token,
-          username: authStore.username,
-          role: authStore.role,
-          defaultDataset: authStore.defaultDataset,
-        })
-      )
-    }
+    authStore.setSession({ ...authStore.$state, defaultDataset: defaultDataset.value })
     notifier.success('Default dataset updated successfully')
     defaultDatasetDialog.value = false
   } catch (err) {

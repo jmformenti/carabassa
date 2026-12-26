@@ -61,6 +61,30 @@ cd frontend && yarn generate
 cd cli && mvn test
 ```
 
+## Structure of the code
+
+These rules are checked: a change that breaks one fails in `mvn test` or in `yarn lint`.
+
+### Backend
+In `backend/server/boot/src/test/java/org/atypical/carabassa/web/ArchitectureTest.java`:
+
+- `core` has the rules of the application and uses no other module. The indexer (database), the storage (files), the LLM and the security only use `core`, and the first two do not use its services: the services use them.
+- Only the start of the application (`server/boot`) knows the indexer and the storage, so each one can be replaced. The REST API does not use them.
+- Only the indexer and the security use JPA, and controllers do not use repositories.
+- Only services have `@Transactional`, and it is the one of Spring.
+- `core`, the indexer and the storage do not use the types of the web (Spring Web, Spring HTTP, servlets).
+- No static `java.text.Format`, and no cycles between packages.
+
+### Frontend
+In `frontend/eslint.config.mjs`:
+
+- Only `service/carabassa.service.js` calls the API, except the login, which is in `stores/auth.ts`. Only that store uses `localStorage`.
+- No file has more than 500 lines, without the empty ones. The tests can.
+- No `console.log`, and no properties, events or refs that nothing uses.
+
+### Coverage of the backend
+`mvn clean install -f backend/pom.xml` writes it in `backend/aggregator/target/site/jacoco-aggregate/index.html`. There is no minimum: it is there to see what has no tests.
+
 ## MCP Server
 
 The `mcp-server/` directory contains an MCP (Model Context Protocol) server that exposes the Carabassa REST API as tools for AI agents.

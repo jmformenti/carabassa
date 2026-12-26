@@ -290,6 +290,7 @@ public class AccountIT {
         return send(request.contentType(MediaType.APPLICATION_JSON).content(body), username);
     }
 
+    // The role of the token does not count: the server looks at the one that the account has now
     private ResultActions send(MockHttpServletRequestBuilder request, String username) throws Exception {
         return mvc.perform(request.header(HttpHeaders.AUTHORIZATION,
                 "Bearer " + jwtService.generateToken(username, "admin".equals(username) ? "ADMIN" : "USER")));

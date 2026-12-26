@@ -26,6 +26,10 @@
         <org.mapstruct.version>1.7.0</org.mapstruct.version>
         <jjwt.version>0.13.0</jjwt.version>
         <spring-ai.version>2.1.1</spring-ai.version>
+        <archunit.version>1.5.1</archunit.version>
+
+        <!-- JaCoCo writes its agent here. Empty for when it does not run -->
+        <argLine/>
 
         <revision>1.0.0-SNAPSHOT</revision>
     </properties>
@@ -73,6 +77,12 @@
                 <version>${hibernate.version}</version>
                 <optional>true</optional>
             </dependency>
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit</artifactId>
+                <version>${archunit.version}</version>
+                <scope>test</scope>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -84,6 +94,7 @@
                     <artifactId>maven-surefire-plugin</artifactId>
                     <configuration>
                         <argLine>
+                            @{argLine}
                             -Xshare:off 
                             -XX:+EnableDynamicAgentLoading
                             -javaagent:${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar
@@ -95,6 +106,7 @@
                     <artifactId>maven-failsafe-plugin</artifactId>
                     <configuration>
                         <argLine>
+                            @{argLine}
                             -Xshare:off
                             -XX:+EnableDynamicAgentLoading
                             -javaagent:${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar

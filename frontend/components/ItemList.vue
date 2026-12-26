@@ -229,14 +229,14 @@ const props = defineProps({
   }
 })
 
+const emit = defineEmits(['select', 'toggle-select', 'delete', 'toggle-favorite', 'retry'])
+
 const toggleFavoriteWrapper = async (item) => {
   await toggleFavorite(item)
   emit('toggle-favorite', item)
 }
 
 const isSelected = (item) => props.selectedItems.includes(item.id)
-
-const emit = defineEmits(['select', 'toggle-select', 'delete', 'copy-link', 'toggle-favorite', 'retry'])
 </script>
 
 <style scoped>
