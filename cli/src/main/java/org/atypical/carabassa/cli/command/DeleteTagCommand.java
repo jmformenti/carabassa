@@ -40,10 +40,6 @@ public class DeleteTagCommand extends AbstractItemTagCommand implements Callable
         }
         try {
             Long datasetId = datasetApiService.findByName(dataset);
-            if (datasetId == null) {
-                cmdLogger.info("No dataset found.");
-                return ExitCode.OK;
-            }
             List<ItemTag> toDelete = new ArrayList<>();
             for (ItemRepresentation item : selectItems(datasetId)) {
                 if (item.getTags() == null) {

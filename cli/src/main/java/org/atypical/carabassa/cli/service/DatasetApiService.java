@@ -41,4 +41,7 @@ public interface DatasetApiService {
 
     void update(Long datasetId, String name, String description) throws ApiException;
 
+    /** The token of the requests from now on, instead of the configured one. */
+    void setToken(String token);
+
 }

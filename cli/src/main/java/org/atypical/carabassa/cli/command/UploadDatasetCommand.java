@@ -22,7 +22,8 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ForkJoinPool;
-import java.util.stream.Collectors;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 @Component
 @Command(name = "upload", description = "upload items to dataset.")
@@ -42,19 +43,15 @@ public class UploadDatasetCommand implements Callable<Integer> {
     @Value("${carabassa.upload.threads}")
     private int numThreads;
 
-    private int count;
-    private int uploaded;
-    private int existing;
-    private int error;
+    // shared by the threads that upload
+    private final AtomicInteger count = new AtomicInteger();
+    private final AtomicInteger uploaded = new AtomicInteger();
+    private final AtomicInteger existing = new AtomicInteger();
+    private final AtomicInteger error = new AtomicInteger();
     private int total;
 
     @Override
     public Integer call() throws Exception {
-        this.count = 0;
-        this.uploaded = 0;
-        this.existing = 0;
-        this.error = 0;
-
         Long datasetId = getDatasetId(dataset);
         if (datasetId != null) {
             List<ItemToUpload> itemsToUpload = getItemsToUpload(basePath);
@@ -65,14 +62,14 @@ public class UploadDatasetCommand implements Callable<Integer> {
 
                 cmdLogger.info(String.format(
                         "Uploaded %d of %d items (%d already existing, %d error) from path=\"%s\" to dataset=\"%s\"",
-                        uploaded, total, existing, error, basePath, dataset));
+                        uploaded.get(), total, existing.get(), error.get(), basePath, dataset));
             } else {
                 cmdLogger.info("No items found.");
             }
 
             cmdLogger.info("done.");
 
-            return ExitCode.OK;
+            return error.get() == 0 ? ExitCode.OK : ExitCode.SOFTWARE;
         } else {
             return ExitCode.SOFTWARE;
         }
@@ -90,11 +87,12 @@ public class UploadDatasetCommand implements Callable<Integer> {
     private List<ItemToUpload> getItemsToUpload(String basePath) throws IOException {
         cmdLogger.info(String.format("Looking for items in %s ...", basePath));
 
-        return Files.walk(Paths.get(basePath)) //
-                .filter(Files::isRegularFile) //
-                .map(this::toItemToUpload) //
-                .filter(this::isSupportedType) //
-                .collect(Collectors.toList());
+        try (Stream<Path> paths = Files.walk(Paths.get(basePath))) {
+            return paths.filter(Files::isRegularFile)
+                    .map(this::toItemToUpload)
+                    .filter(this::isSupportedType)
+                    .toList();
+        }
     }
 
     private ItemToUpload toItemToUpload(Path path) {
@@ -114,27 +112,28 @@ public class UploadDatasetCommand implements Callable<Integer> {
             throws InterruptedException, ExecutionException {
         cmdLogger.info(String.format("Uploading %d items ...", total));
 
-        ForkJoinPool customThreadPool = new ForkJoinPool(numThreads);
-        customThreadPool
-                .submit(() -> itemsToUpload.parallelStream().forEach(itemToUpload -> upload(datasetId, itemToUpload)))
-                .get();
+        try (ForkJoinPool threadPool = new ForkJoinPool(numThreads)) {
+            threadPool
+                    .submit(() -> itemsToUpload.parallelStream().forEach(itemToUpload -> upload(datasetId, itemToUpload)))
+                    .get();
+        }
     }
 
     private void upload(Long datasetId, ItemToUpload itemToUpload) {
         long itemId;
         Path itemPath = itemToUpload.getPath();
 
-        cmdLogger.info(String.format("Uploading item %s ( %d / %d ) ...", itemPath, ++count, total));
+        cmdLogger.info(String.format("Uploading item %s ( %d / %d ) ...", itemPath, count.incrementAndGet(), total));
         try {
             itemId = datasetApiService.addItem(datasetId, itemToUpload);
-            uploaded++;
+            uploaded.incrementAndGet();
             cmdLogger.info(String.format("Uploaded item %s with id %d.", itemPath, itemId));
         } catch (ItemAlreadyExists e) {
             cmdLogger.warn(String.format("Warning uploading item %s", itemPath), e);
-            existing++;
+            existing.incrementAndGet();
         } catch (ApiException | IOException e) {
             cmdLogger.error(String.format("Error uploading item %s", itemPath), e);
-            error++;
+            error.incrementAndGet();
         }
     }
 

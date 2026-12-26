@@ -8,6 +8,11 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class Application {
 
     public static void main(String[] args) {
-        SpringApplication.run(Application.class, args);
+        System.exit(run(args));
+    }
+
+    /** Runs a command, and returns its exit code. */
+    static int run(String... args) {
+        return SpringApplication.exit(SpringApplication.run(Application.class, args));
     }
 }

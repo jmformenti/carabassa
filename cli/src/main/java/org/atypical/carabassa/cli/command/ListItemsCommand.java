@@ -36,35 +36,31 @@ public class ListItemsCommand implements Callable<Integer> {
     public Integer call() {
         try {
             Long datasetId = datasetApiService.findByName(dataset);
-            if (datasetId != null) {
-                List<ItemRepresentation> items;
-                if (searchString == null) {
-                    items = datasetApiService.findItems(datasetId);
-                } else {
-                    items = datasetApiService.findItems(datasetId, searchString);
-                }
-                if (!items.isEmpty()) {
-                    System.out.format(OUTPUT_FORMAT, "id", "type", "filename", "format", "creation", "modification",
-                            "archivetime", "hash");
-                    for (ItemRepresentation itemRepresentation : items) {
-                        System.out.format(OUTPUT_FORMAT, itemRepresentation.getId(), itemRepresentation.getType(),
-                                itemRepresentation.getFilename(), itemRepresentation.getFormat(),
-                                DateFormatter.toLocalDateFormatted(
-                                        itemRepresentation.getCreationAsZoned(ZoneId.systemDefault().getId())),
-                                itemRepresentation.getModification() == null ? ""
-                                        : DateFormatter.toLocalDateFormatted(itemRepresentation
-                                        .getModificationAsZoned(ZoneId.systemDefault().getId())),
-                                itemRepresentation.getArchiveTime() == null ? ""
-                                        : DateFormatter.toLocalDateFormatted(itemRepresentation
-                                        .getArchiveTimeAsZoned(ZoneId.systemDefault().getId())),
-                                itemRepresentation.getHash() == null ? "" : itemRepresentation.getHash());
-                    }
-                    cmdLogger.info(String.format("%d items.", items.size()));
-                } else {
-                    cmdLogger.info("No items found.");
-                }
+            List<ItemRepresentation> items;
+            if (searchString == null) {
+                items = datasetApiService.findItems(datasetId);
             } else {
-                cmdLogger.info("No dataset found.");
+                items = datasetApiService.findItems(datasetId, searchString);
+            }
+            if (!items.isEmpty()) {
+                System.out.format(OUTPUT_FORMAT, "id", "type", "filename", "format", "creation", "modification",
+                        "archivetime", "hash");
+                for (ItemRepresentation itemRepresentation : items) {
+                    System.out.format(OUTPUT_FORMAT, itemRepresentation.getId(), itemRepresentation.getType(),
+                            itemRepresentation.getFilename(), itemRepresentation.getFormat(),
+                            DateFormatter.toLocalDateFormatted(
+                                    itemRepresentation.getCreationAsZoned(ZoneId.systemDefault().getId())),
+                            itemRepresentation.getModification() == null ? ""
+                                    : DateFormatter.toLocalDateFormatted(itemRepresentation
+                                    .getModificationAsZoned(ZoneId.systemDefault().getId())),
+                            itemRepresentation.getArchiveTime() == null ? ""
+                                    : DateFormatter.toLocalDateFormatted(itemRepresentation
+                                    .getArchiveTimeAsZoned(ZoneId.systemDefault().getId())),
+                            itemRepresentation.getHash() == null ? "" : itemRepresentation.getHash());
+                }
+                cmdLogger.info(String.format("%d items.", items.size()));
+            } else {
+                cmdLogger.info("No items found.");
             }
         } catch (ApiException e) {
             cmdLogger.error("API error", e);

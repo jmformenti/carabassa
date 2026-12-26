@@ -17,7 +17,6 @@ import org.atypical.carabassa.restapi.representation.model.DatasetEntityRepresen
 import org.atypical.carabassa.restapi.representation.model.IdRepresentation;
 import org.atypical.carabassa.restapi.representation.model.ItemRepresentation;
 import org.atypical.carabassa.restapi.representation.model.TagEditableRepresentation;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
 import org.springframework.core.io.FileSystemResource;
@@ -33,6 +32,7 @@ import org.springframework.util.Assert;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.reactive.function.BodyInserters;
+import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
@@ -41,11 +41,14 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Service
 public class DatasetApiServiceImpl implements DatasetApiService {
 
     private static final int PAGE_SIZE = 100;
+    // a page of photos with many tags takes much more than the 256 KB that are accepted by default
+    private static final int MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 
     @Value("${carabassa.api-url}")
     private String apiUrl;
@@ -53,8 +56,7 @@ public class DatasetApiServiceImpl implements DatasetApiService {
     @Value("${carabassa.auth.token:}")
     private String token;
 
-    @Autowired
-    private WebClient.Builder webClientBuilder;
+    private final AtomicBoolean warnedWithoutToken = new AtomicBoolean();
 
     private WebClient webClient;
 
@@ -63,17 +65,30 @@ public class DatasetApiServiceImpl implements DatasetApiService {
     @PostConstruct
     private void postConstruct() {
         String baseApiUrl = apiUrl.endsWith("/") ? apiUrl : apiUrl + "/";
-        WebClient.Builder builder = WebClient.builder().baseUrl(baseApiUrl);
-        if (token != null && !token.isBlank()) {
-            builder.defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-        } else {
-            CommandLogger.warn("No token provided.");
-        }
-        webClient = builder.build();
+        webClient = WebClient.builder()
+                .baseUrl(baseApiUrl)
+                .codecs(codecs -> codecs.defaultCodecs().maxInMemorySize(MAX_RESPONSE_BYTES))
+                .filter((request, next) -> next.exchange(withToken(request)))
+                .build();
 
         objectMapper = JsonMapper.builder()
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .build();
+    }
+
+    @Override
+    public void setToken(String token) {
+        this.token = token;
+    }
+
+    private ClientRequest withToken(ClientRequest request) {
+        if (token != null && !token.isBlank()) {
+            return ClientRequest.from(request).headers(headers -> headers.setBearerAuth(token)).build();
+        }
+        if (warnedWithoutToken.compareAndSet(false, true)) {
+            CommandLogger.warn("No token provided.");
+        }
+        return request;
     }
 
     @Override

@@ -37,31 +37,27 @@ public class ReindexItemsCommand implements Callable<Integer> {
     public Integer call() {
         try {
             Long datasetId = datasetApiService.findByName(dataset);
-            if (datasetId != null) {
-                List<ItemRepresentation> items;
-                if (searchString == null) {
-                    items = datasetApiService.findItems(datasetId);
-                } else {
-                    items = datasetApiService.findItems(datasetId, searchString);
-                }
-                if (!items.isEmpty()) {
-                    total = items.size();
-                    for (ItemRepresentation itemRepresentation : items) {
-                        reindex(datasetId, itemRepresentation);
-                    }
-                    cmdLogger.info(String.format("Reindexed %d of %d items (%d error)", reindex, total, error));
-                    cmdLogger.info("done.");
-                } else {
-                    cmdLogger.info("No items found.");
-                }
+            List<ItemRepresentation> items;
+            if (searchString == null) {
+                items = datasetApiService.findItems(datasetId);
             } else {
-                cmdLogger.info("No dataset found.");
+                items = datasetApiService.findItems(datasetId, searchString);
+            }
+            if (!items.isEmpty()) {
+                total = items.size();
+                for (ItemRepresentation itemRepresentation : items) {
+                    reindex(datasetId, itemRepresentation);
+                }
+                cmdLogger.info(String.format("Reindexed %d of %d items (%d error)", reindex, total, error));
+                cmdLogger.info("done.");
+            } else {
+                cmdLogger.info("No items found.");
             }
         } catch (ApiException e) {
             cmdLogger.error("API error", e);
             return ExitCode.SOFTWARE;
         }
-        return ExitCode.OK;
+        return error == 0 ? ExitCode.OK : ExitCode.SOFTWARE;
     }
 
     private void reindex(Long datasetId, ItemRepresentation itemRepresentation) {
