@@ -1,6 +1,7 @@
 package org.atypical.carabassa.web;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -83,7 +84,33 @@ public class JwtAuthenticationIT {
     }
 
     @Test
-    public void missingTokenIsRejected() throws Exception {
+    public void lastActiveAdminCannotBeDeleted() throws Exception {
+        Integer soleAdminId = createUser("soleadmin", "ADMIN");
+        Integer idleAdminId = createUser("idleadmin", "ADMIN");
+        saveUser(put(USERS_URL + "/" + idleAdminId), "idleadmin", "ADMIN", false).andExpect(status().isOk());
+        // The bootstrap admin is disabled, so soleadmin is the only active admin
+        Integer bootstrapId = adminId();
+        saveUser(put(USERS_URL + "/" + bootstrapId), "admin", "ADMIN", false).andExpect(status().isOk());
+        // The disabled bootstrap admin token is rejected, so act as soleadmin
+        String soleToken = "Bearer " + jwtService.generateToken("soleadmin", "ADMIN");
+
+        mvc.perform(delete(USERS_URL + "/" + soleAdminId).header(HttpHeaders.AUTHORIZATION, soleToken))
+                .andExpect(status().isConflict());
+
+        // A disabled admin does not count, so it can be deleted
+        mvc.perform(delete(USERS_URL + "/" + idleAdminId).header(HttpHeaders.AUTHORIZATION, soleToken))
+                .andExpect(status().is2xxSuccessful());
+
+        mvc.perform(put(USERS_URL + "/" + bootstrapId).header(HttpHeaders.AUTHORIZATION, soleToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"admin\",\"password\":\"secret\",\"role\":\"ADMIN\",\"enabled\":true}"))
+                .andExpect(status().isOk());
+        mvc.perform(delete(USERS_URL + "/" + soleAdminId).header(HttpHeaders.AUTHORIZATION, soleToken))
+                .andExpect(status().is2xxSuccessful());
+    }
+
+    @Test
+    public void missingTokenIsRejected()throws Exception {
         mvc.perform(get(DATASET_URL)).andExpect(status().isForbidden());
     }
 
