@@ -203,6 +203,24 @@ public class DatasetControllerIT {
     }
 
     @Test
+    void updateNameNotValid() throws Exception {
+        // Given
+        Integer datasetId = createDataset();
+        String json = objectMapper.writeValueAsString(new DatasetEntityRepresentation("my photos"));
+
+        // When
+        mvc.perform(put("/api/dataset/{datasetId}", datasetId) //
+                .contentType(MediaType.APPLICATION_JSON).content(json)) //
+                .andExpect(status().isConflict()) //
+                .andExpect(status().reason("Dataset name not valid"));
+
+        // Then
+        mvc.perform(get("/api/dataset/{datasetId}", datasetId)) //
+                .andExpect(status().isOk()) //
+                .andExpect(jsonPath("$.name", is(DATASET_NAME)));
+    }
+
+    @Test
     void updateNotFound() throws Exception {
         // Given
         String json = objectMapper.writeValueAsString(new DatasetEntityRepresentation(DATASET_NAME));

@@ -121,10 +121,9 @@ public class AuthController {
         UserEntity user = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User id=" + id + " not found"));
  
-        // Prevent removing last ADMIN
-        if (ROLE_ADMIN.equals(user.getRole())
-                && !ROLE_ADMIN.equals(request.getRole().toUpperCase())
-                && userRepository.countByRole(ROLE_ADMIN) <= 1) {
+        // Somebody must always be able to manage the users
+        boolean staysActiveAdmin = request.isEnabled() && ROLE_ADMIN.equals(request.getRole().toUpperCase());
+        if (isLastActiveAdmin(user) && !staysActiveAdmin) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot remove the last ADMIN user");
         }
  
@@ -149,7 +148,7 @@ public class AuthController {
         if ("admin".equals(user.getUsername())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot delete the bootstrap admin user");
         }
-        if (ROLE_ADMIN.equals(user.getRole()) && userRepository.countByRole(ROLE_ADMIN) <= 1) {
+        if (isLastActiveAdmin(user)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot delete the last ADMIN user");
         }
         userRepository.delete(user);
@@ -201,6 +200,11 @@ public class AuthController {
  
     // -------------------------------------------------------------------------
  
+    private boolean isLastActiveAdmin(UserEntity user) {
+        return ROLE_ADMIN.equals(user.getRole()) && user.isEnabled()
+                && userRepository.countByRoleAndEnabledTrue(ROLE_ADMIN) <= 1;
+    }
+
     private UserResponse toResponse(UserEntity user) {
         return new UserResponse(user.getId(), user.getUsername(),
                 user.getRole(), user.getDefaultDataset(), user.isEnabled(), user.getCreatedAt());
