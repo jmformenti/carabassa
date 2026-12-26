@@ -1,6 +1,5 @@
 package org.atypical.carabassa.restapi.controller.impl;
 
-import org.atypical.carabassa.core.exception.EntityNotFoundException;
 import org.atypical.carabassa.core.model.Dataset;
 import org.atypical.carabassa.core.model.IndexedItem;
 import org.atypical.carabassa.core.service.DatasetService;
@@ -47,7 +46,7 @@ public class AskControllerImpl implements AskController {
                     "Natural language search is not configured. Set CARABASSA_LLM_URL and CARABASSA_LLM_MODEL on the backend to enable it.");
         }
 
-        Dataset dataset = getDataset(datasetId);
+        Dataset dataset = datasetService.findById(datasetId);
         LlmSearchService.AskResult result;
         try {
             result = llmSearchService.ask(dataset, request.getQuestion());
@@ -67,13 +66,5 @@ public class AskControllerImpl implements AskController {
                     .collect(Collectors.toList());
         long total = page == null ? 0 : page.getTotalElements();
         return new AskResponseRepresentation(result.summary(), result.search(), total, items);
-    }
-
-    private Dataset getDataset(Long datasetId) {
-        try {
-            return datasetService.findById(datasetId);
-        } catch (EntityNotFoundException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        }
     }
 }

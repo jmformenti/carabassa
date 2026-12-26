@@ -6,8 +6,6 @@ import java.nio.file.Paths;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import org.atypical.carabassa.core.exception.EntityExistsException;
-import org.atypical.carabassa.core.exception.EntityNotFoundException;
 import org.atypical.carabassa.core.model.Dataset;
 import org.atypical.carabassa.core.model.IndexedItem;
 import org.atypical.carabassa.core.model.ItemTagInfo;
@@ -30,8 +28,6 @@ import org.atypical.carabassa.restapi.representation.model.IdRepresentation;
 import org.atypical.carabassa.restapi.representation.model.ItemRepresentation;
 import org.atypical.carabassa.restapi.representation.model.ItemTagEntityRepresentation;
 import org.atypical.carabassa.restapi.representation.model.TagEditableRepresentation;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
@@ -42,17 +38,13 @@ import org.springframework.data.web.PagedResourcesAssembler;
 import org.springframework.hateoas.PagedModel;
 import org.springframework.hateoas.server.RepresentationModelAssembler;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
 
 @Component
 public class DatasetControllerImpl implements DatasetController {
-
-    private static final Logger logger = LoggerFactory.getLogger(DatasetControllerImpl.class);
 
     private static final String TEMP_FILE_PREFIX = "item";
 
@@ -84,31 +76,14 @@ public class DatasetControllerImpl implements DatasetController {
     private String tempDirPath;
 
     @Override
-    public IdRepresentation create(DatasetEditableRepresentation datasetRepresentation) {
-        Dataset dataset;
-        try {
-            dataset = datasetMapper.toEntity(datasetRepresentation);
-            dataset = datasetService.create(dataset);
-        } catch (IOException e) {
-            logger.error(e.getMessage(), e);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
-        } catch (IllegalArgumentException | EntityExistsException e) {
-            logger.error(e.getMessage());
-            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
-        }
-
+    public IdRepresentation create(DatasetEditableRepresentation datasetRepresentation) throws IOException {
+        Dataset dataset = datasetService.create(datasetMapper.toEntity(datasetRepresentation));
         return new IdRepresentation(dataset.getId());
     }
 
     @Override
-    public void delete(Long datasetId) {
-        try {
-            Dataset dataset = getDataset(datasetId);
-            datasetService.delete(dataset);
-        } catch (IOException e) {
-            logger.error(e.getMessage(), e);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
-        }
+    public void delete(Long datasetId) throws IOException {
+        datasetService.delete(datasetService.findById(datasetId));
     }
 
     @Override
@@ -119,79 +94,50 @@ public class DatasetControllerImpl implements DatasetController {
 
     @Override
     public DatasetEntityRepresentation findById(Long datasetId) {
-        Dataset dataset = getDataset(datasetId);
-        return datasetMapper.toRepresentation(dataset);
+        return datasetMapper.toRepresentation(datasetService.findById(datasetId));
     }
 
     @Override
     public DatasetEntityRepresentation findByName(String datasetName) {
-        Dataset dataset;
-        try {
-            dataset = datasetService.findByName(datasetName);
-        } catch (EntityNotFoundException e) {
-            logger.error(e.getMessage());
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        }
-        return datasetMapper.toRepresentation(dataset);
+        return datasetMapper.toRepresentation(datasetService.findByName(datasetName));
     }
 
     @Override
-    public void update(Long datasetId, DatasetEditableRepresentation datasetRepresentation) {
-        Dataset dataset = getDataset(datasetId);
-        String originalDatasetName = dataset.getName();
-        datasetMapper.update(datasetRepresentation, dataset);
-        try {
-            datasetService.update(originalDatasetName, dataset);
-        } catch (IOException e) {
-            logger.error(e.getMessage(), e);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
-        } catch (IllegalArgumentException e) {
-            logger.error(e.getMessage());
-            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
-        }
+    public void update(Long datasetId, DatasetEditableRepresentation datasetRepresentation) throws IOException {
+        String originalDatasetName = datasetService.findById(datasetId).getName();
+        Dataset dataset = datasetMapper.toEntity(datasetRepresentation);
+        dataset.setId(datasetId);
+        datasetService.update(originalDatasetName, dataset);
     }
 
     @Override
     public PagedModel<ItemRepresentation> findItems(Long datasetId, String search, boolean includeTags, Pageable pageable) {
-        Dataset dataset = getDataset(datasetId);
+        Dataset dataset = datasetService.findById(datasetId);
+        SearchCriteria searchCriteria = search == null ? null : SearchCriteriaParser.parse(search);
 
-        try {
-            SearchCriteria searchCriteria = null;
-            if (search != null) {
-                searchCriteria = SearchCriteriaParser.parse(search);
-            }
-
-            Page<IndexedItem> page;
-            if (searchCriteria == null || searchCriteria.isEmpty()) {
-                page = datasetService.findItems(dataset, pageable);
-            } else {
-                page = datasetService.findItems(dataset, searchCriteria, pageable);
-            }
-
-            RepresentationModelAssembler<IndexedItem, ItemRepresentation> assembler =
-                    includeTags ? itemModelAssembler::toDetailedModel : itemModelAssembler;
-            return itemPagedResourcesAssembler.toModel(page, assembler);
-        } catch (Exception e) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
+        Page<IndexedItem> page;
+        if (searchCriteria == null || searchCriteria.isEmpty()) {
+            page = datasetService.findItems(dataset, pageable);
+        } else {
+            page = datasetService.findItems(dataset, searchCriteria, pageable);
         }
+
+        RepresentationModelAssembler<IndexedItem, ItemRepresentation> assembler =
+                includeTags ? itemModelAssembler::toDetailedModel : itemModelAssembler;
+        return itemPagedResourcesAssembler.toModel(page, assembler);
     }
 
     @Override
     public ItemRepresentation findItem(Long datasetId, Long itemId) {
-        IndexedItem indexedItem = getIndexedItem(getDataset(datasetId), itemId);
+        IndexedItem indexedItem = datasetService.findItemById(datasetService.findById(datasetId), itemId);
         return itemModelAssembler.toDetailedModel(indexedItem);
     }
 
     @Override
     public PagedModel<ItemTagEntityRepresentation> findDatasetItemTagsByName(Long datasetId, String tagName,
             Pageable pageable) {
-        Dataset dataset = getDataset(datasetId);
-        Page<ItemTagInfo> page;
-        try {
-            page = datasetService.findItemTagsByName(dataset, tagName, pageable);
-        } catch (EntityNotFoundException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        }
+        Dataset dataset = datasetService.findById(datasetId);
+        Page<ItemTagInfo> page = datasetService.findItemTagsByName(dataset, tagName, pageable);
         List<ItemTagEntityRepresentation> pageContent = page.getContent().stream()
                 .map(itemTagMapper::toRepresentation)
                 .collect(Collectors.toList());
@@ -201,41 +147,22 @@ public class DatasetControllerImpl implements DatasetController {
 
     @Override
     public PagedModel<String> findDistinctValuesByTagName(Long datasetId, String tagName, Pageable pageable) {
-        Dataset dataset = getDataset(datasetId);
-        Page<String> page;
-        try {
-            page = datasetService.findDistinctValuesByTagName(dataset, tagName, pageable);
-        } catch (EntityNotFoundException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        }
+        Dataset dataset = datasetService.findById(datasetId);
+        Page<String> page = datasetService.findDistinctValuesByTagName(dataset, tagName, pageable);
         return PagedModel.of(page.getContent(), 
                 new PagedModel.PageMetadata(page.getSize(), page.getNumber(), page.getTotalElements()));
     }
 
     @Override
     public void existsItem(Long datasetId, String hash) {
-        try {
-            datasetService.findItemByHash(getDataset(datasetId), hash);
-        } catch (EntityNotFoundException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        }
+        datasetService.findItemByHash(datasetService.findById(datasetId), hash);
     }
 
     @Override
-    public ResponseEntity<Resource> findItemContent(Long datasetId, Long itemId) {
-        Dataset dataset = getDataset(datasetId);
-        IndexedItem indexedItem = getIndexedItem(dataset, itemId);
-
-        StoredItem storedItem;
-        try {
-            storedItem = datasetService.getStoredItem(dataset, indexedItem);
-        } catch (EntityNotFoundException e) {
-            logger.error(e.getMessage());
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        } catch (IOException e) {
-            logger.error(e.getMessage(), e);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
-        }
+    public ResponseEntity<Resource> findItemContent(Long datasetId, Long itemId) throws IOException {
+        Dataset dataset = datasetService.findById(datasetId);
+        IndexedItem indexedItem = datasetService.findItemById(dataset, itemId);
+        StoredItem storedItem = datasetService.getStoredItem(dataset, indexedItem);
 
         return ResponseEntity.ok() //
                 .contentType(
@@ -245,20 +172,10 @@ public class DatasetControllerImpl implements DatasetController {
     }
 
     @Override
-    public ResponseEntity<byte[]> findItemThumbnail(Long datasetId, Long itemId) {
-        Dataset dataset = getDataset(datasetId);
-        IndexedItem indexedItem = getIndexedItem(dataset, itemId);
-
-        StoredItemThumbnail storedItemThumbnail;
-        try {
-            storedItemThumbnail = datasetService.getStoredItemThumbnail(dataset, indexedItem);
-        } catch (EntityNotFoundException e) {
-            logger.error(e.getMessage());
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        } catch (IOException e) {
-            logger.error(e.getMessage(), e);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
-        }
+    public ResponseEntity<byte[]> findItemThumbnail(Long datasetId, Long itemId) throws IOException {
+        Dataset dataset = datasetService.findById(datasetId);
+        IndexedItem indexedItem = datasetService.findItemById(dataset, itemId);
+        StoredItemThumbnail storedItemThumbnail = datasetService.getStoredItemThumbnail(dataset, indexedItem);
 
         return ResponseEntity.ok() //
                 .contentType(
@@ -269,97 +186,36 @@ public class DatasetControllerImpl implements DatasetController {
     }
 
     @Override
-    public IdRepresentation addItem(Long datasetId, MultipartFile file) {
-        Dataset dataset = getDataset(datasetId);
-        try {
-            IndexedItem indexedItem = datasetService.addItem(dataset, MediaTypeDetector.convert(file.getContentType()),
-                    file.getOriginalFilename(), getTempResource(file));
-            return new IdRepresentation(indexedItem.getId());
-        } catch (EntityExistsException e) {
-            logger.error(String.format("Error adding file %s already exists.", file.getOriginalFilename()));
-            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
-        } catch (Exception e) {
-            logger.error(String.format("Error adding file %s.", file.getOriginalFilename()), e);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
+    public IdRepresentation addItem(Long datasetId, MultipartFile file) throws IOException {
+        Dataset dataset = datasetService.findById(datasetId);
+        ItemType type = MediaTypeDetector.convert(file.getContentType());
+        if (type == null) {
+            throw new IllegalArgumentException("File type not supported: " + file.getContentType());
         }
+        IndexedItem indexedItem = datasetService.addItem(dataset, type, file.getOriginalFilename(), getTempResource(file));
+        return new IdRepresentation(indexedItem.getId());
     }
 
     @Override
     public IdRepresentation addItemTag(Long datasetId, Long itemId, TagEditableRepresentation tagRepresentation) {
-        Dataset dataset = getDataset(datasetId);
-        try {
-            Long tagId = datasetService.addItemTag(dataset, itemId, tagMapper.toEntity(tagRepresentation));
-            return new IdRepresentation(tagId);
-        } catch (IllegalArgumentException e) {
-            logger.error(e.getMessage(), e);
-            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
-        } catch (EntityNotFoundException e) {
-            logger.error(e.getMessage());
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        }
+        Dataset dataset = datasetService.findById(datasetId);
+        Long tagId = datasetService.addItemTag(dataset, itemId, tagMapper.toEntity(tagRepresentation));
+        return new IdRepresentation(tagId);
     }
 
     @Override
-    public void deleteItem(Long datasetId, Long itemId) {
-        Dataset dataset = getDataset(datasetId);
-        try {
-            datasetService.deleteItem(dataset, itemId);
-        } catch (EntityNotFoundException e) {
-            logger.error(e.getMessage());
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        } catch (IOException e) {
-            logger.error(e.getMessage(), e);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
-        }
+    public void deleteItem(Long datasetId, Long itemId) throws IOException {
+        datasetService.deleteItem(datasetService.findById(datasetId), itemId);
     }
 
     @Override
     public void deleteItemTag(Long datasetId, Long itemId, Long tagId) {
-        Dataset dataset = getDataset(datasetId);
-        try {
-            datasetService.deleteItemTag(dataset, itemId, tagId);
-        } catch (EntityNotFoundException e) {
-            logger.error(e.getMessage());
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        }
+        datasetService.deleteItemTag(datasetService.findById(datasetId), itemId, tagId);
     }
 
     @Override
-    public void reindex(Long datasetId, Long itemId) {
-        Dataset dataset = getDataset(datasetId);
-        try {
-            datasetService.reindex(dataset, itemId);
-        } catch (EntityNotFoundException e) {
-            logger.error(e.getMessage());
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        } catch (EntityExistsException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
-        } catch (IOException e) {
-            logger.error(e.getMessage(), e);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage());
-        }
-    }
-
-    private Dataset getDataset(Long datasetId) {
-        Dataset dataset;
-        try {
-            dataset = datasetService.findById(datasetId);
-        } catch (EntityNotFoundException e) {
-            logger.error(e.getMessage());
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        }
-        return dataset;
-    }
-
-    private IndexedItem getIndexedItem(Dataset dataset, Long itemId) {
-        IndexedItem indexedItem;
-        try {
-            indexedItem = datasetService.findItemById(dataset, itemId);
-        } catch (EntityNotFoundException e) {
-            logger.error(e.getMessage());
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
-        }
-        return indexedItem;
+    public void reindex(Long datasetId, Long itemId) throws IOException {
+        datasetService.reindex(datasetService.findById(datasetId), itemId);
     }
 
     /**

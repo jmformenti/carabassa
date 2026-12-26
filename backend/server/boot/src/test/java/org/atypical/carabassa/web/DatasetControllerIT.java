@@ -1,18 +1,27 @@
 package org.atypical.carabassa.web;
 
 import java.io.IOException;
+import java.net.URI;
+import java.util.Arrays;
 
 import org.apache.commons.io.IOUtils;
 import org.atypical.carabassa.core.service.DatasetService;
 import org.atypical.carabassa.restapi.representation.model.DatasetEditableRepresentation;
 import org.atypical.carabassa.restapi.representation.model.DatasetEntityRepresentation;
+import org.atypical.carabassa.restapi.representation.model.TagEditableRepresentation;
 import org.atypical.carabassa.restapi.representation.model.TagEntityRepresentation;
 import org.hamcrest.Matchers;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.startsWith;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -25,6 +34,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.log;
@@ -79,8 +89,16 @@ public class DatasetControllerIT {
         mvc.perform(post("/api/dataset") //
                 .contentType(MediaType.APPLICATION_JSON).content(json)) //
                 .andExpect(status().isConflict()) //
-                .andExpect(status().reason("Dataset name=dataset_name already exists")) //
+                .andExpect(jsonPath("$.message").value("Dataset name=dataset_name already exists")) //
                 .andDo(log());
+    }
+
+    @Test
+    void createNameNotValid() throws Exception {
+        mvc.perform(post("/api/dataset").header(HttpHeaders.ACCEPT_LANGUAGE, "ca") //
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"my photos\"}")) //
+                .andExpect(status().isBadRequest()) //
+                .andExpect(jsonPath("$.message").value("Nom de dataset no vàlid"));
     }
 
     @Test
@@ -92,6 +110,7 @@ public class DatasetControllerIT {
         mvc.perform(post("/api/dataset") //
                 .contentType(MediaType.APPLICATION_JSON).content(json)) //
                 .andExpect(status().isBadRequest()) //
+                .andExpect(jsonPath("$.message").value("name: Dataset name cannot be empty")) //
                 .andDo(log());
     }
 
@@ -110,7 +129,7 @@ public class DatasetControllerIT {
     void deleteNotFound() throws Exception {
         mvc.perform(delete("/api/dataset/{datasetId}", 999)) //
                 .andExpect(status().isNotFound()) //
-                .andExpect(status().reason("Dataset id=999 not found")) //
+                .andExpect(jsonPath("$.message").value("Dataset id=999 not found")) //
                 .andDo(log());
     }
 
@@ -150,7 +169,7 @@ public class DatasetControllerIT {
     void findByIdNotFound() throws Exception {
         mvc.perform(get("/api/dataset/{datasetId}", 0)) //
                 .andExpect(status().isNotFound()) //
-                .andExpect(status().reason("Dataset id=0 not found")) //
+                .andExpect(jsonPath("$.message").value("Dataset id=0 not found")) //
                 .andDo(log());
     }
 
@@ -174,7 +193,7 @@ public class DatasetControllerIT {
     void findByNameNotFound() throws Exception {
         mvc.perform(get("/api/dataset/name/{datasetName}", "none")) //
                 .andExpect(status().isNotFound()) //
-                .andExpect(status().reason("Dataset name=none not found")) //
+                .andExpect(jsonPath("$.message").value("Dataset name=none not found")) //
                 .andDo(log());
     }
 
@@ -211,13 +230,35 @@ public class DatasetControllerIT {
         // When
         mvc.perform(put("/api/dataset/{datasetId}", datasetId) //
                 .contentType(MediaType.APPLICATION_JSON).content(json)) //
-                .andExpect(status().isConflict()) //
-                .andExpect(status().reason("Dataset name not valid"));
+                .andExpect(status().isBadRequest()) //
+                .andExpect(jsonPath("$.message").value("Dataset name not valid"));
 
         // Then
         mvc.perform(get("/api/dataset/{datasetId}", datasetId)) //
                 .andExpect(status().isOk()) //
                 .andExpect(jsonPath("$.name", is(DATASET_NAME)));
+    }
+
+    @Test
+    void updateNameExists() throws Exception {
+        // Given
+        Integer datasetId = createDataset();
+        String json = objectMapper.writeValueAsString(new DatasetEditableRepresentation("other", "desc"));
+        mvc.perform(post("/api/dataset") //
+                .contentType(MediaType.APPLICATION_JSON).content(json)) //
+                .andExpect(status().isCreated());
+
+        // When
+        mvc.perform(put("/api/dataset/{datasetId}", datasetId) //
+                .contentType(MediaType.APPLICATION_JSON).content(json)) //
+                .andExpect(status().isConflict()) //
+                .andExpect(jsonPath("$.message").value("Dataset name=other already exists"));
+
+        // Then
+        mvc.perform(get("/api/dataset/{datasetId}", datasetId)) //
+                .andExpect(status().isOk()) //
+                .andExpect(jsonPath("$.name", is(DATASET_NAME))) //
+                .andExpect(jsonPath("$.description", is(DATASET_DESC)));
     }
 
     @Test
@@ -230,7 +271,7 @@ public class DatasetControllerIT {
                 .contentType(MediaType.APPLICATION_JSON) //
                 .content(json)) //
                 .andExpect(status().isNotFound()) //
-                .andExpect(status().reason("Dataset id=0 not found")) //
+                .andExpect(jsonPath("$.message").value("Dataset id=0 not found")) //
                 .andDo(log());
     }
 
@@ -291,7 +332,7 @@ public class DatasetControllerIT {
     void findItemDatasetNotFound() throws Exception {
         mvc.perform(get("/api/dataset/{datasetId}/item/{itemId}", 0, 0)) //
                 .andExpect(status().isNotFound()) //
-                .andExpect(status().reason("Dataset id=0 not found")) //
+                .andExpect(jsonPath("$.message").value("Dataset id=0 not found")) //
                 .andDo(log());
     }
 
@@ -303,7 +344,7 @@ public class DatasetControllerIT {
         // When / Then
         mvc.perform(get("/api/dataset/{datasetId}/item/{itemId}", datasetId, 0)) //
                 .andExpect(status().isNotFound()) //
-                .andExpect(status().reason("Item id=0 not found")) //
+                .andExpect(jsonPath("$.message").value("Item id=0 not found")) //
                 .andDo(log());
     }
 
@@ -347,7 +388,7 @@ public class DatasetControllerIT {
         // When / Then
         mvc.perform(get("/api/dataset/{datasetId}/item/exists/{hash}", datasetId, "none")) //
                 .andExpect(status().isNotFound()) //
-                .andExpect((status().reason("Item hash=none not found"))) //
+                .andExpect(jsonPath("$.message").value("Item hash=none not found")) //
                 .andDo(log());
     }
 
@@ -407,8 +448,61 @@ public class DatasetControllerIT {
         // When / Then
         mvc.perform(multipart("/api/dataset/{datasetId}/item", datasetId).file(file)) //
                 .andExpect(status().isConflict()) //
-                .andExpect(status().reason("Item hash=" + ITEM_HASH + " already exists")) //
+                .andExpect(jsonPath("$.message").value("Item hash=" + ITEM_HASH + " already exists")) //
                 .andDo(log());
+    }
+
+    @Test
+    void addItemExistingInAnotherDataset() throws Exception {
+        // Given
+        addItem(createDataset(), FILE_NAME);
+        MvcResult result = mvc.perform(post("/api/dataset") //
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"other\"}")) //
+                .andExpect(status().isCreated()) //
+                .andReturn();
+        Integer otherDatasetId = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+
+        MockMultipartFile file = new MockMultipartFile("file", FILE_NAME, "image/jpg", getItemContent(FILE_NAME));
+
+        // When / Then
+        mvc.perform(multipart("/api/dataset/{datasetId}/item", otherDatasetId).file(file)) //
+                .andExpect(status().isConflict()) //
+                .andExpect(jsonPath("$.message").value("Item hash=" + ITEM_HASH + " already exists"));
+    }
+
+    @Test
+    void addItemWithoutFile() throws Exception {
+        mvc.perform(multipart("/api/dataset/{datasetId}/item", createDataset())) //
+                .andExpect(status().isBadRequest()) //
+                .andExpect(jsonPath("$.message").value("Required part 'file' is not present."));
+    }
+
+    @Test
+    void addItemWithoutMultipart() throws Exception {
+        mvc.perform(post("/api/dataset/{datasetId}/item", createDataset()) //
+                .contentType(MediaType.APPLICATION_JSON).content("{}")) //
+                .andExpect(status().isBadRequest()) //
+                .andExpect(jsonPath("$.message").value("Current request is not a multipart request"));
+    }
+
+    @Test
+    void addItemOfAnotherType() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "notes.txt", "text/plain", "my notes".getBytes());
+
+        mvc.perform(multipart("/api/dataset/{datasetId}/item", createDataset()).file(file)) //
+                .andExpect(status().isBadRequest()) //
+                .andExpect(jsonPath("$.message").value("File type not supported: text/plain"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 0, 1, 100 })
+    void addItemIncomplete(int length) throws Exception {
+        byte[] content = Arrays.copyOf(getItemContent(FILE_NAME), length);
+        MockMultipartFile file = new MockMultipartFile("file", FILE_NAME, "image/jpg", content);
+
+        mvc.perform(multipart("/api/dataset/{datasetId}/item", createDataset()).file(file)) //
+                .andExpect(status().isBadRequest()) //
+                .andExpect(jsonPath("$.message").value(startsWith("Error processing content image: ")));
     }
 
     @Test
@@ -423,8 +517,8 @@ public class DatasetControllerIT {
 
         // When / Then
         mvc.perform(multipart("/api/dataset/{datasetId}/item", datasetId).file(file)) //
-                .andExpect(status().isInternalServerError()) //
-                .andExpect(status().reason("Error processing content image: File format could not be determined")) //
+                .andExpect(status().isBadRequest()) //
+                .andExpect(jsonPath("$.message").value("Error processing content image: File format could not be determined")) //
                 .andDo(log());
     }
 
@@ -452,6 +546,26 @@ public class DatasetControllerIT {
                 .contentType(MediaType.APPLICATION_JSON).content(json)) //
                 .andExpect(status().isBadRequest()) //
                 .andDo(log());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            // type | value | message
+            "INTEGER | 1 | Invalid tag type: INTEGER",
+            "LONG | many | Invalid number value: many",
+            "DOUBLE | 1,5 | Invalid number value: 1,5",
+            "DATE | 2024-02-30 | Invalid date value: 2024-02-30" })
+    void addItemTagWithTypeInvalid(String type, String value, String message) throws Exception {
+        // Given
+        Integer datasetId = createDataset();
+        Integer itemId = addItem(datasetId, FILE_NAME);
+        String json = objectMapper.writeValueAsString(new TagEditableRepresentation(TAG_NAME, value, null, type));
+
+        // When / Then
+        mvc.perform(post("/api/dataset/{datasetId}/item/{itemId}/tag", datasetId, itemId) //
+                .contentType(MediaType.APPLICATION_JSON).content(json)) //
+                .andExpect(status().isBadRequest()) //
+                .andExpect(jsonPath("$.message").value(message));
     }
 
     @Test
@@ -489,7 +603,7 @@ public class DatasetControllerIT {
         // When / Then
         mvc.perform(delete("/api/dataset/{datasetId}/item/{itemId}", datasetId, 0)) //
                 .andExpect(status().isNotFound()) //
-                .andExpect(status().reason("Item id=0 not found")) //
+                .andExpect(jsonPath("$.message").value("Item id=0 not found")) //
                 .andDo(log());
     }
 
@@ -515,7 +629,7 @@ public class DatasetControllerIT {
         // When / Then
         mvc.perform(delete("/api/dataset/{datasetId}/item/{itemId}/tag/{tagId}", datasetId, itemId, 0)) //
                 .andExpect(status().isNotFound()) //
-                .andExpect(status().reason("Tag id=0 not found")) //
+                .andExpect(jsonPath("$.message").value("Tag id=0 not found")) //
                 .andDo(log());
     }
 
@@ -548,14 +662,72 @@ public class DatasetControllerIT {
                 .andExpect(status().isOk()) //
                 .andExpect(jsonPath("$.type", is("DOUBLE")));
 
-        // When / Then: without a type, it keeps the one that it has
+        // When / Then: the type is required
         mvc.perform(put("/api/tag-info/{tagInfoId}", tagInfoId) //
                 .contentType(MediaType.APPLICATION_JSON).content("{\"tagName\":\"rating\"}")) //
-                .andExpect(status().isNoContent());
+                .andExpect(status().isBadRequest()) //
+                .andExpect(jsonPath("$.message").value("type: Tag type cannot be null"));
         mvc.perform(get("/api/tag-info/{tagInfoId}", tagInfoId)) //
                 .andExpect(jsonPath("$.type", is("DOUBLE")));
 
         mvc.perform(delete("/api/tag-info/{tagInfoId}", tagInfoId)).andExpect(status().isNoContent());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            // body | message
+            "{} | tagName: Tag name cannot be empty, type: Tag type cannot be null",
+            "{\"tagName\":\"rating\",\"type\":\"INTEGER\"} | type: Invalid value INTEGER",
+            "{\"tagName\": | Failed to read request" })
+    void createTagInfoInvalid(String json, String message) throws Exception {
+        mvc.perform(post("/api/tag-info").contentType(MediaType.APPLICATION_JSON).content(json)) //
+                .andExpect(status().isBadRequest()) //
+                .andExpect(jsonPath("$.message").value(message));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            // request | status | message
+            "/api/dataset/{id}/item?search=rating>x | 400 | Invalid numeric value for operator GREATER_THAN: x",
+            "/api/dataset/{id}/item?search=on:2020-13-45 | 400 | Error parsing date value 2020-13-45",
+            "/api/dataset/{id}/item?search=id:abc | 400 | Invalid id: abc",
+            "/api/dataset?sort=unknown | 400 | No property 'unknown' found for type 'DatasetEntity'",
+            "/api/dataset/{id}/item/tag/person?sort=unknown | 400 | Invalid request",
+            "/api/dataset/abc | 400 | Failed to convert 'datasetId' with value: 'abc'",
+            "/api/dataset/1234567 | 404 | Dataset id=1234567 not found",
+            "/api/unknown | 404 | No static resource api/unknown." })
+    void findInvalid(String url, int status, String message) throws Exception {
+        mvc.perform(get(url, createDataset())) //
+                .andExpect(status().is(status)) //
+                .andExpect(jsonPath("$.message").value(message));
+    }
+
+    @Test
+    void urlRejectedBeforeTheApi() throws Exception {
+        mvc.perform(get(URI.create("/api//dataset"))) //
+                .andExpect(status().isBadRequest()) //
+                .andExpect(jsonPath("$.message").value(containsString("//"))) //
+                .andExpect(jsonPath("$.path").value("/api//dataset"));
+    }
+
+    @Test
+    void methodNotAllowed() throws Exception {
+        mvc.perform(patch("/api/dataset")) //
+                .andExpect(status().isMethodNotAllowed()) //
+                .andExpect(jsonPath("$.message").value("Method 'PATCH' is not supported."));
+    }
+
+    @Test
+    void errorFormat() throws Exception {
+        // the thumbnails are asked for as an image, and the CLI reads this format of the date
+        mvc.perform(get("/api/dataset/{datasetId}/item/1/thumbnail", 0).accept(MediaType.IMAGE_PNG)) //
+                .andExpect(status().isNotFound()) //
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON)) //
+                .andExpect(jsonPath("$.timestamp").value(matchesPattern("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z"))) //
+                .andExpect(jsonPath("$.status").value(404)) //
+                .andExpect(jsonPath("$.error").value("Not Found")) //
+                .andExpect(jsonPath("$.message").value("Dataset id=0 not found")) //
+                .andExpect(jsonPath("$.path").value("/api/dataset/0/item/1/thumbnail"));
     }
 
     private Integer createDataset() throws Exception {

@@ -30,6 +30,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.Locale;
+import java.util.function.Function;
 
 import jakarta.persistence.CascadeType;
 
@@ -258,7 +259,7 @@ public class TagEntity implements Tag {
                 if (value instanceof Number) {
                     this.longValue = ((Number) value).longValue();
                 } else {
-                    this.longValue = Long.valueOf(stringValue);
+                    this.longValue = parseNumber(stringValue, Long::valueOf);
                 }
                 this.textValue = String.valueOf(this.longValue);
                 break;
@@ -266,7 +267,7 @@ public class TagEntity implements Tag {
                 if (value instanceof Number) {
                     this.doubleValue = ((Number) value).doubleValue();
                 } else {
-                    this.doubleValue = Double.valueOf(stringValue);
+                    this.doubleValue = parseNumber(stringValue, Double::valueOf);
                 }
                 this.textValue = formatDecimal(this.doubleValue);
                 break;
@@ -301,6 +302,14 @@ public class TagEntity implements Tag {
 
     private static String formatDecimal(Double value) {
         return new DecimalFormat("#,###.##", DecimalFormatSymbols.getInstance(Locale.ENGLISH)).format(value);
+    }
+
+    private static <T> T parseNumber(String stringValue, Function<String, T> parser) {
+        try {
+            return parser.apply(stringValue);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid number value: " + stringValue);
+        }
     }
 
     private Instant parseDate(String stringValue) {

@@ -227,13 +227,13 @@ class DatasetApiService:
         alias: str | None = None,
         internal: bool | None = None,
         sortable: bool | None = None,
-        tag_type: str | None = None,
+        tag_type: str = "STRING",
     ) -> int:
         """Create a new tag info entry and return its id."""
         if tag_name is None:
             raise ValueError("Tag name can not be None.")
 
-        payload: dict[str, object] = {"tagName": tag_name}
+        payload: dict[str, object] = {"tagName": tag_name, "type": tag_type}
         if description is not None:
             payload["description"] = description
         if alias is not None:
@@ -242,8 +242,6 @@ class DatasetApiService:
             payload["internal"] = internal
         if sortable is not None:
             payload["sortable"] = sortable
-        if tag_type is not None:
-            payload["type"] = tag_type
 
         response = self._post("tag-info", json=payload)
         return response["id"]

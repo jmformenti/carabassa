@@ -18,6 +18,68 @@ The goal is to provide an extensible image/video manager using REST API to organ
 
 The media files (items) are grouped in _datasets_, i.e, a _dataset_ is an items collection.  
 
+[[overview-errors]]
+== Errors
+Every error, except 401, has a JSON body with these fields:
+
+[cols="1,3"]
+|===
+|Field |Description
+
+|`timestamp`
+|Date and time of the error
+
+|`status`
+|HTTP status code
+
+|`error`
+|Name of the status code
+
+|`message`
+|What is wrong
+
+|`path`
+|Path of the request
+|===
+
+For example:
+
+[source,json]
+----
+{
+  "timestamp": "2026-01-31T10:15:30.123Z",
+  "status": 409,
+  "error": "Conflict",
+  "message": "Dataset name=photos already exists",
+  "path": "/api/dataset"
+}
+----
+
+These are the most common status codes:
+
+[cols="1,3"]
+|===
+|Status |Meaning
+
+|400
+|The request is wrong and has to be corrected: a field that is missing or not valid, a search that cannot be understood, a file that is not an image or a video
+
+|401
+|The session is missing, not valid or expired: log in again. The answer has no body, except in the login
+
+|403
+|The user has no permission
+
+|404
+|The resource does not exist
+
+|409
+|The request conflicts with existing data, such as a name that is already used or a photo that has already been uploaded
+
+|500
+|The server failed. The detail is in its log
+|===
+
 [[resources]]
 = Resources
 

@@ -27,4 +27,12 @@ public enum ValueType {
     public static ValueType fromCode(String code) {
         return codes.get(code);
     }
+
+    public static ValueType fromName(String name) {
+        try {
+            return valueOf(name);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid tag type: " + name);
+        }
+    }
 }

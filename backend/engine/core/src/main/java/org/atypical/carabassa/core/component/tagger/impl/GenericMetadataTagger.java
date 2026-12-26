@@ -1,6 +1,7 @@
 package org.atypical.carabassa.core.component.tagger.impl;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.IntStream;
@@ -46,15 +47,22 @@ public abstract class GenericMetadataTagger implements Tagger {
 
     protected Metadata getMetaData(Resource inputItem) throws IOException {
         Metadata metadata;
-        try {
-            metadata = ImageMetadataReader.readMetadata(inputItem.getInputStream());
-        } catch (ImageProcessingException | IOException e) {
-            throw new IOException(localizedMessage.getText(IMAGE_ERROR_META_MESSAGE_KEY, e.getMessage()), e);
+        try (InputStream content = inputItem.getInputStream()) {
+            metadata = readMetadata(content);
         }
         if (logger.isTraceEnabled()) {
             printMetadata(metadata);
         }
         return metadata;
+    }
+
+    private Metadata readMetadata(InputStream content) {
+        try {
+            return ImageMetadataReader.readMetadata(content);
+        } catch (ImageProcessingException | IOException e) {
+            // the content is not a photo or a video, or it is not complete
+            throw new IllegalArgumentException(localizedMessage.getText(IMAGE_ERROR_META_MESSAGE_KEY, e.getMessage()), e);
+        }
     }
 
     protected Set<Tag> getTags(Resource inputItem, Metadata metadata) throws IOException {

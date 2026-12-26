@@ -1,6 +1,6 @@
 package org.atypical.carabassa.core.exception;
 
-public class EntityNotFoundException extends Exception {
+public class EntityNotFoundException extends RuntimeException {
 
     private static final long serialVersionUID = -2414857058938303290L;
 

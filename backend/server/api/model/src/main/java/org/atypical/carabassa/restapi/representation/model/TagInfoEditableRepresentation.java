@@ -1,6 +1,7 @@
 package org.atypical.carabassa.restapi.representation.model;
 
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import org.atypical.carabassa.core.model.enums.ValueType;
@@ -16,6 +17,7 @@ public class TagInfoEditableRepresentation {
     private Boolean internal;
     private Boolean sortable;
     private Boolean showInHelp;
+    @NotNull(message = "{api.taginfo.type.notNull}")
     private ValueType type;
 
     public TagInfoEditableRepresentation() {

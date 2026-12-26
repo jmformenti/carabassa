@@ -101,10 +101,11 @@ public class DatasetDbIndexer implements DatasetIndexer {
 
     @Override
     public IndexedItem addItem(Dataset dataset, ItemType type, String originalFilename, Resource inputItem)
-            throws IOException, EntityExistsException {
+            throws IOException {
         Assert.notNull(inputItem, localizedMessage.getText(ITEM_NOT_NULL_MESSAGE_KEY));
         IndexedItem indexedItem = build(type, originalFilename, inputItem);
-        if (indexedItemRepository.findItemByHash(dataset, indexedItem.getHash()).isPresent()) {
+        // a photo can only be in one dataset
+        if (indexedItemRepository.existsByHash(indexedItem.getHash())) {
             throw new EntityExistsException(localizedMessage.getText(ITEM_EXISTS_MESSAGE_KEY, indexedItem.getHash()));
         } else {
             return addItem(dataset, indexedItem);
@@ -112,7 +113,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
     }
 
     @Override
-    public Long addItemTag(Dataset dataset, Long itemId, Tag tag) throws EntityNotFoundException {
+    public Long addItemTag(Dataset dataset, Long itemId, Tag tag) {
         Assert.notNull(tag, localizedMessage.getText(TAG_NULL_MESSAGE_KEY));
         Assert.notNull(tag.getName(), localizedMessage.getText(TAG_NAME_NULL_MESSAGE_KEY));
         Assert.notNull(tag.getValue(), localizedMessage.getText(TAG_VALUE_NULL_MESSAGE_KEY));
@@ -129,7 +130,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
         }
 
         item.getTags().add(tag);
-        update(dataset);
+        save(dataset);
 
         // recover persisted tag to return id
         item = findItemById(dataset, itemId);
@@ -155,7 +156,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
     }
 
     @Override
-    public Dataset create(Dataset dataset) throws EntityExistsException {
+    public Dataset create(Dataset dataset) {
         String datasetName = dataset.getName();
         Optional<DatasetEntity> persistedDataset = datasetRepository.findByName(datasetName);
         if (persistedDataset.isPresent()) {
@@ -163,7 +164,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
         } else {
             DatasetEntity datasetEntity = new DatasetEntity(datasetName);
             datasetEntity.setDescription(dataset.getDescription());
-            return update(datasetEntity);
+            return save(datasetEntity);
         }
     }
 
@@ -182,15 +183,15 @@ public class DatasetDbIndexer implements DatasetIndexer {
         // Deletes item in an efficient way to avoid problems with large sets
         // performance in hibernate
         indexedItemRepository.delete((IndexedItemEntity) item);
-        update(item.getDataset());
+        save(item.getDataset());
     }
 
     @Override
-    public void deleteItemTag(Dataset dataset, Long itemId, Long tagId) throws EntityNotFoundException {
+    public void deleteItemTag(Dataset dataset, Long itemId, Long tagId) {
         IndexedItem item = findItemById(dataset, itemId);
         Tag tag = findItemTagById(dataset, itemId, tagId);
         item.getTags().remove(tag);
-        update(dataset);
+        save(dataset);
     }
 
     @Override
@@ -204,26 +205,24 @@ public class DatasetDbIndexer implements DatasetIndexer {
     }
 
     @Override
-    public Dataset findById(Long datasetId) throws EntityNotFoundException {
-        return datasetRepository.findById(datasetId).orElseThrow(() -> new EntityNotFoundException(
-                localizedMessage.getText(DATASET_ID_NOT_FOUND_MESSAGE_KEY, datasetId)));
-
+    public Dataset findById(Long datasetId) {
+        return findEntityById(datasetId);
     }
 
     @Override
-    public Dataset findByName(String datasetName) throws EntityNotFoundException {
+    public Dataset findByName(String datasetName) {
         return datasetRepository.findByName(datasetName).orElseThrow(() -> new EntityNotFoundException(
                 localizedMessage.getText(DATASET_NAME_NOT_FOUND_MESSAGE_KEY, datasetName)));
     }
 
     @Override
-    public IndexedItem findItemByHash(Dataset dataset, String hash) throws EntityNotFoundException {
+    public IndexedItem findItemByHash(Dataset dataset, String hash) {
         return indexedItemRepository.findItemByHash(dataset, hash).orElseThrow(
                 () -> new EntityNotFoundException(localizedMessage.getText(ITEM_HASH_NOT_FOUND_MESSAGE_KEY, hash)));
     }
 
     @Override
-    public IndexedItem findItemById(Dataset dataset, Long itemId) throws EntityNotFoundException {
+    public IndexedItem findItemById(Dataset dataset, Long itemId) {
         return indexedItemRepository.findItemById(dataset, itemId).orElseThrow(
                 () -> new EntityNotFoundException(localizedMessage.getText(ITEM_ID_NOT_FOUND_MESSAGE_KEY, itemId)));
     }
@@ -255,7 +254,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
     }
 
     @Override
-    public Tag findItemTagById(Dataset dataset, Long itemId, Long tagId) throws EntityNotFoundException {
+    public Tag findItemTagById(Dataset dataset, Long itemId, Long tagId) {
         return findItemById(dataset, itemId).getTags() //
                 .stream().filter(t -> tagId.equals(t.getId())) //
                 .findFirst().orElseThrow(() -> new EntityNotFoundException(
@@ -263,18 +262,34 @@ public class DatasetDbIndexer implements DatasetIndexer {
     }
 
     @Override
-    public IndexedItem reindex(Dataset dataset, Long itemId, Resource inputItem)
-            throws EntityNotFoundException, IOException {
+    public IndexedItem reindex(Dataset dataset, Long itemId, Resource inputItem) throws IOException {
         IndexedItem item = findItemById(dataset, itemId);
         item.getTags().removeIf(tag -> tag.getName().startsWith(Tagger.TAG_PREFIX));
         setMetaInfo(item, inputItem);
         item.setModification(Instant.now());
-        update(dataset);
+        save(dataset);
         return item;
     }
 
     @Override
     public Dataset update(Dataset dataset) {
+        DatasetEntity entity = findEntityById(dataset.getId());
+        String name = dataset.getName();
+        // before changing the entity: afterwards, the query itself would save the new name
+        if (!name.equals(entity.getName()) && datasetRepository.findByName(name).isPresent()) {
+            throw new EntityExistsException(localizedMessage.getText(DATASET_EXISTS_MESSAGE_KEY, name));
+        }
+        entity.setName(name);
+        entity.setDescription(dataset.getDescription());
+        return save(entity);
+    }
+
+    private DatasetEntity findEntityById(Long datasetId) {
+        return datasetRepository.findById(datasetId).orElseThrow(() -> new EntityNotFoundException(
+                localizedMessage.getText(DATASET_ID_NOT_FOUND_MESSAGE_KEY, datasetId)));
+    }
+
+    private Dataset save(Dataset dataset) {
         return datasetRepository.save((DatasetEntity) dataset);
     }
 

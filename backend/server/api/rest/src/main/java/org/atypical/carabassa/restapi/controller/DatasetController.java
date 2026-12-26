@@ -1,5 +1,7 @@
 package org.atypical.carabassa.restapi.controller;
 
+import java.io.IOException;
+
 import org.atypical.carabassa.restapi.representation.model.DatasetEditableRepresentation;
 import org.atypical.carabassa.restapi.representation.model.DatasetEntityRepresentation;
 import org.atypical.carabassa.restapi.representation.model.IdRepresentation;
@@ -32,7 +34,7 @@ public interface DatasetController {
 
     @PostMapping
     @ResponseStatus(code = HttpStatus.CREATED)
-    IdRepresentation create(@RequestBody @Valid DatasetEditableRepresentation datasetRepresentation);
+    IdRepresentation create(@RequestBody @Valid DatasetEditableRepresentation datasetRepresentation) throws IOException;
 
     @GetMapping
     PagedModel<DatasetEntityRepresentation> findAll(Pageable pageable);
@@ -46,11 +48,11 @@ public interface DatasetController {
     @PutMapping(value = "/{datasetId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(code = HttpStatus.NO_CONTENT)
     void update(@PathVariable("datasetId") Long datasetId,
-                @RequestBody @Valid DatasetEditableRepresentation datasetRepresentation);
+                @RequestBody @Valid DatasetEditableRepresentation datasetRepresentation) throws IOException;
 
     @DeleteMapping(value = "/{datasetId}")
     @ResponseStatus(code = HttpStatus.NO_CONTENT)
-    void delete(@PathVariable("datasetId") Long datasetId);
+    void delete(@PathVariable("datasetId") Long datasetId) throws IOException;
 
     @GetMapping(value = "/{datasetId}/item")
     PagedModel<ItemRepresentation> findItems(@PathVariable("datasetId") Long datasetId,
@@ -74,16 +76,16 @@ public interface DatasetController {
 
     @GetMapping(value = "/{datasetId}/item/{id}/content")
     ResponseEntity<Resource> findItemContent(@PathVariable("datasetId") Long datasetId,
-                                             @PathVariable("id") Long itemId);
+                                             @PathVariable("id") Long itemId) throws IOException;
 
     @GetMapping(value = "/{datasetId}/item/{id}/thumbnail")
     ResponseEntity<byte[]> findItemThumbnail(@PathVariable("datasetId") Long datasetId,
-                                             @PathVariable("id") Long itemId);
+                                             @PathVariable("id") Long itemId) throws IOException;
 
     @PostMapping(value = "/{datasetId}/item")
     @ResponseStatus(code = HttpStatus.CREATED)
     IdRepresentation addItem(@PathVariable("datasetId") Long datasetId,
-                             @RequestParam("file") MultipartFile file);
+                             @RequestParam("file") MultipartFile file) throws IOException;
 
     @PostMapping(value = "/{datasetId}/item/{id}/tag")
     @ResponseStatus(code = HttpStatus.CREATED)
@@ -92,7 +94,7 @@ public interface DatasetController {
 
     @DeleteMapping(value = "/{datasetId}/item/{id}")
     @ResponseStatus(code = HttpStatus.NO_CONTENT)
-    void deleteItem(@PathVariable("datasetId") Long datasetId, @PathVariable("id") Long itemId);
+    void deleteItem(@PathVariable("datasetId") Long datasetId, @PathVariable("id") Long itemId) throws IOException;
 
     @DeleteMapping(value = "/{datasetId}/item/{id}/tag/{tagId}")
     @ResponseStatus(code = HttpStatus.NO_CONTENT)
@@ -101,6 +103,6 @@ public interface DatasetController {
 
     @PutMapping(value = "/{datasetId}/item/{id}/reindex")
     @ResponseStatus(code = HttpStatus.NO_CONTENT)
-    void reindex(@PathVariable("datasetId") Long datasetId, @PathVariable("id") Long itemId);
+    void reindex(@PathVariable("datasetId") Long datasetId, @PathVariable("id") Long itemId) throws IOException;
 
 }

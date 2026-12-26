@@ -133,7 +133,8 @@ public class DatasetServiceTest {
         Resource resource = TestHelper.getImageResource(FILENAME);
 
         // WHEN & THEN
-        assertThrows(IOException.class, () -> datasetService.addItem(dataset, ItemType.IMAGE, FILENAME, resource));
+        assertThrows(IllegalArgumentException.class,
+                () -> datasetService.addItem(dataset, ItemType.IMAGE, FILENAME, resource));
         assertEquals(0, dataset.getItems().size());
     }
 
