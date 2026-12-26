@@ -20,10 +20,15 @@ import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.util.List;
 
+/**
+ * What writes does it in one transaction, with the database first and the files after: a change in the database can be
+ * undone, but a file that has been moved cannot.
+ */
 @Service
 public class DatasetServiceImpl implements org.atypical.carabassa.core.service.DatasetService {
 
@@ -41,6 +46,7 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
     private LocalizedMessage localizedMessage;
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public IndexedItem addItem(Dataset dataset, ItemType type, String originalFilename, Resource inputItem)
             throws IOException, EntityExistsException {
         IndexedItem item = datasetIndexer.addItem(dataset, type, originalFilename, inputItem);
@@ -49,30 +55,36 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Long addItemTag(Dataset dataset, Long itemId, Tag tag) throws EntityNotFoundException {
         return datasetIndexer.addItemTag(dataset, itemId, tag);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Dataset create(Dataset dataset) throws IOException, EntityExistsException {
         checkDatasetName(dataset.getName());
-        datasetStorage.create(dataset);
-        return datasetIndexer.create(dataset);
+        Dataset createdDataset = datasetIndexer.create(dataset);
+        datasetStorage.create(createdDataset);
+        return createdDataset;
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Dataset dataset) throws IOException {
-        datasetStorage.delete(dataset);
         datasetIndexer.delete(dataset);
+        datasetStorage.delete(dataset);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void deleteAll() throws IOException {
-        datasetStorage.deleteAll();
         datasetIndexer.deleteAll();
+        datasetStorage.deleteAll();
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void deleteItem(Dataset dataset, Long itemId) throws EntityNotFoundException, IOException {
         IndexedItem item = datasetIndexer.findItemById(dataset, itemId);
         datasetIndexer.deleteItem(item);
@@ -80,6 +92,7 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void deleteItemTag(Dataset dataset, Long itemId, Long tagId) throws EntityNotFoundException {
         datasetIndexer.deleteItemTag(dataset, itemId, tagId);
     }
@@ -151,6 +164,7 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void reindex(Dataset dataset, Long itemId)
             throws EntityExistsException, EntityNotFoundException, IOException {
         IndexedItem item = new IndexedItemImpl(datasetIndexer.findItemById(dataset, itemId));
@@ -160,6 +174,7 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Dataset update(String originalDatasetName, Dataset dataset) throws IOException {
         if (!dataset.getName().equals(originalDatasetName)) {
             checkDatasetName(dataset.getName());

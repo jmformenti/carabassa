@@ -2,10 +2,10 @@ package org.atypical.carabassa.restapi.controller.impl;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Paths;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.apache.commons.io.FileUtils;
 import org.atypical.carabassa.core.model.Dataset;
 import org.atypical.carabassa.core.model.IndexedItem;
 import org.atypical.carabassa.core.model.ItemTagInfo;
@@ -192,8 +192,16 @@ public class DatasetControllerImpl implements DatasetController {
         if (type == null) {
             throw new IllegalArgumentException("File type not supported: " + file.getContentType());
         }
-        IndexedItem indexedItem = datasetService.addItem(dataset, type, file.getOriginalFilename(), getTempResource(file));
-        return new IdRepresentation(indexedItem.getId());
+        // the indexer reads the file more than once, and the storage moves it instead of copying it
+        File tempFile = File.createTempFile(TEMP_FILE_PREFIX, null, tempDirPath == null ? null : new File(tempDirPath));
+        try {
+            file.transferTo(tempFile);
+            IndexedItem indexedItem = datasetService.addItem(dataset, type, file.getOriginalFilename(),
+                    new FileSystemResource(tempFile));
+            return new IdRepresentation(indexedItem.getId());
+        } finally {
+            FileUtils.deleteQuietly(tempFile);
+        }
     }
 
     @Override
@@ -216,28 +224,6 @@ public class DatasetControllerImpl implements DatasetController {
     @Override
     public void reindex(Long datasetId, Long itemId) throws IOException {
         datasetService.reindex(datasetService.findById(datasetId), itemId);
-    }
-
-    /**
-     * This method is intended to write uploaded file in temporal file to avoid
-     * problems when the indexer tries to access to a file to detect media type and
-     * extract metadata.
-     * It also renames the uploaded file instead of creating a new one using the
-     * transferTo method.
-     *
-     * @param file the multi part file
-     * @return resource persisted in file system
-     * @throws IOException i/o exception
-     */
-    private Resource getTempResource(MultipartFile file) throws IOException {
-        File tempFile;
-        if (tempDirPath != null) {
-            tempFile = File.createTempFile(TEMP_FILE_PREFIX, null, Paths.get(tempDirPath).toFile());
-        } else {
-            tempFile = File.createTempFile(TEMP_FILE_PREFIX, null);
-        }
-        file.transferTo(tempFile);
-        return new FileSystemResource(tempFile);
     }
 
 }

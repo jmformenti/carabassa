@@ -14,7 +14,7 @@ public interface DatasetStorage {
 
     void create(Dataset dataset) throws IOException, EntityExistsException;
 
-    void addItem(IndexedItem item, Resource inputItem) throws IOException, EntityExistsException;
+    void addItem(IndexedItem item, Resource inputItem) throws IOException;
 
     StoredItem getItem(IndexedItem item) throws IOException, EntityNotFoundException;
 
@@ -26,7 +26,7 @@ public interface DatasetStorage {
 
     void deleteItem(IndexedItem item) throws IOException;
 
-    void reindex(IndexedItem updatedItem, IndexedItem previousItem) throws IOException, EntityExistsException;
+    void reindex(IndexedItem updatedItem, IndexedItem previousItem) throws IOException;
 
     void update(String originalDatasetName, Dataset updatedDataset) throws IOException;
 

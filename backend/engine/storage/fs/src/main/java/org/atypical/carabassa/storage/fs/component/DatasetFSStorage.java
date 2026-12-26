@@ -18,6 +18,8 @@ import org.atypical.carabassa.core.model.enums.ItemType;
 import org.atypical.carabassa.core.model.impl.StoredItemImpl;
 import org.atypical.carabassa.core.model.impl.StoredItemInfoImpl;
 import org.atypical.carabassa.core.model.impl.StoredItemThumbnailImpl;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
@@ -27,6 +29,7 @@ import org.springframework.util.Assert;
 
 import jakarta.annotation.PostConstruct;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -34,22 +37,34 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.ZonedDateTime;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
+/**
+ * No operation leaves a photo half done: the photo is the last file that moves, so until then nothing is lost, and there
+ * is nothing to undo. A photo is never deleted after an error, because it may be the only copy.
+ */
 @Component
 public class DatasetFSStorage implements DatasetStorage {
+
+    private static final Logger logger = LoggerFactory.getLogger(DatasetFSStorage.class);
 
     private static final String NO_REPO_DIR_MESSAGE_KEY = "core.storage.repo.no_dir";
     private static final String DATASET_EXISTS_MESSAGE_KEY = "core.storage.repo.dataset.exists";
     private static final String ITEM_NOT_EXISTS_MESSAGE_KEY = "core.storage.repo.item.not_exists";
-    private static final String ITEM_EXISTS_MESSAGE_KEY = "core.storage.repo.item.exists";
 
     public static final String DATASET_DIR = "dataset";
     public static final String TRASH_DIR = "trash";
     private static final String ARCHIVED_DIR = "archived";
     private static final String NOT_ARCHIVED_DIR = "not_archived";
+    private static final String DELETED_PREFIX = ".deleted-";
 
     private static final String THUMBNAIL_SUFFIX = "_thumb";
     private static final String JSON_EXT = ".json";
+
+    // the thumbnails of the other formats are written as JPEG
+    private static final Set<String> TRANSPARENT_FORMATS = Set.of("png", "gif");
+    private static final int FFMPEG_TIMEOUT_SECONDS = 30;
 
     @Value("${carabassa.repodir}")
     private String repoDir;
@@ -84,18 +99,23 @@ public class DatasetFSStorage implements DatasetStorage {
     }
 
     @Override
-    public void addItem(IndexedItem item, Resource inputItem) throws IOException, EntityExistsException {
-        Path repoPath = getArchivePath(item);
-        Files.createDirectories(repoPath);
+    public void addItem(IndexedItem item, Resource inputItem) throws IOException {
+        Files.createDirectories(getArchivePath(item));
 
-        Path itemDirPath = repoPath.resolve(getArchiveFilename(item));
-        if (!Files.exists(itemDirPath)) {
-            Files.move(Paths.get(inputItem.getFile().getPath()), itemDirPath, StandardCopyOption.REPLACE_EXISTING);
+        Path jsonPath = getJsonPath(item);
+        boolean newJson = !Files.exists(jsonPath);
+        try {
             writeJson(item);
-            writeThumbnail(item);
-        } else {
-            throw new EntityExistsException(localizedMessage.getText(ITEM_EXISTS_MESSAGE_KEY, item.getId()));
+            // A file with this name is the same photo, because the name is its hash. The database does not have it, so
+            // it was left there by an earlier error.
+            Files.move(inputItem.getFile().toPath(), getItemPath(item), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            if (newJson) {
+                deleteQuietly(jsonPath);
+            }
+            throw e;
         }
+        writeThumbnail(item);
     }
 
     @Override
@@ -117,27 +137,16 @@ public class DatasetFSStorage implements DatasetStorage {
 
     @Override
     public StoredItemThumbnail getItemThumbnail(IndexedItem item) throws IOException, EntityNotFoundException {
-        Path itemPath = getItemPath(item);
-
-        if (Files.exists(itemPath)) {
-            Path thumbnailPath = getThumbnailPath(item);
-
-            byte[] contents;
-            if (Files.exists(thumbnailPath)) {
-                contents = Files.readAllBytes(thumbnailPath);
-            } else {
-                contents = writeThumbnail(item);
-            }
-
-            if (contents != null) {
-                return new StoredItemThumbnailImpl(getThumbnailFilename(item), contents);
-            } else {
-                throw new UnsupportedOperationException(
-                        "Thumbnail generation not supported for item type: " + item.getType());
-            }
-        } else {
+        if (!Files.exists(getItemPath(item))) {
             throw new EntityNotFoundException(localizedMessage.getText(ITEM_NOT_EXISTS_MESSAGE_KEY, item.getId()));
         }
+
+        Path thumbnailPath = getThumbnailPath(item);
+        boolean written = Files.exists(thumbnailPath) && Files.size(thumbnailPath) > 0;
+        byte[] contents = written ? Files.readAllBytes(thumbnailPath) : writeThumbnail(item);
+        // the generic one is not written, so that a later version can make the real one
+        return new StoredItemThumbnailImpl(getThumbnailFilename(item),
+                contents == null ? GenericThumbnail.of(item.getType()) : contents);
     }
 
     @Override
@@ -147,7 +156,18 @@ public class DatasetFSStorage implements DatasetStorage {
 
     @Override
     public void delete(Dataset dataset) throws IOException {
-        FileUtils.deleteDirectory(getDatasetPath(dataset).toFile());
+        Path datasetPath = getDatasetPath(dataset);
+        if (!Files.exists(datasetPath)) {
+            return;
+        }
+        // renaming the folder either works or changes nothing, but deleting its files one by one can stop halfway
+        Path deletedPath = datasetPath.resolveSibling(DELETED_PREFIX + dataset.getId());
+        Files.move(datasetPath, deletedPath);
+        try {
+            FileUtils.deleteDirectory(deletedPath.toFile());
+        } catch (IOException e) {
+            logger.warn("Files of the deleted dataset {} left in {}", dataset.getName(), deletedPath, e);
+        }
     }
 
     @Override
@@ -157,9 +177,17 @@ public class DatasetFSStorage implements DatasetStorage {
             Files.createDirectories(trashPath);
         }
 
-        moveIfExists(getItemPath(item), trashPath.resolve(getArchiveFilename(item)));
-        moveIfExists(getJsonPath(item), trashPath.resolve(getJsonFilename(item)));
         moveIfExists(getThumbnailPath(item), trashPath.resolve(getThumbnailFilename(item)));
+        moveIfExists(getJsonPath(item), trashPath.resolve(getJsonFilename(item)));
+        moveIfExists(getItemPath(item), trashPath.resolve(getArchiveFilename(item)));
+    }
+
+    private void deleteQuietly(Path path) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException e) {
+            logger.warn("File {} not deleted", path, e);
+        }
     }
 
     private void moveIfExists(Path source, Path target) throws IOException {
@@ -173,7 +201,7 @@ public class DatasetFSStorage implements DatasetStorage {
     }
 
     @Override
-    public void reindex(IndexedItem updatedItem, IndexedItem previousItem) throws IOException, EntityExistsException {
+    public void reindex(IndexedItem updatedItem, IndexedItem previousItem) throws IOException {
         Path previousItemPath = getItemPath(previousItem);
         Path updatedItemPath = getItemPath(updatedItem);
 
@@ -181,7 +209,11 @@ public class DatasetFSStorage implements DatasetStorage {
             Resource itemResource = new FileSystemResource(previousItemPath);
 
             addItem(updatedItem, itemResource);
-            deleteItem(previousItem);
+            // they are the new ones when only the extension of the photo has changed
+            if (!getJsonPath(updatedItem).equals(getJsonPath(previousItem))) {
+                deleteQuietly(getJsonPath(previousItem));
+                deleteQuietly(getThumbnailPath(previousItem));
+            }
         }
     }
 
@@ -192,47 +224,68 @@ public class DatasetFSStorage implements DatasetStorage {
         }
     }
 
-    private byte[] writeThumbnail(IndexedItem item) throws IOException {
-        byte[] contents = null;
-        if (item.getType() == ItemType.IMAGE) {
-            contents = createThumbnail(getItemPath(item));
-        } else if (item.getType() == ItemType.VIDEO) {
-            contents = createVideoThumbnail(getItemPath(item));
+    /** A photo without thumbnail is still a valid photo, so this never fails: null means that it has none. */
+    private byte[] writeThumbnail(IndexedItem item) {
+        Path thumbnailPath = getThumbnailPath(item);
+        try {
+            byte[] contents = item.getType() == ItemType.VIDEO
+                    ? createVideoThumbnail(getItemPath(item))
+                    : createThumbnail(getItemPath(item), item.getFormat());
+            Files.write(thumbnailPath, contents);
+            return contents;
+        } catch (IOException | RuntimeException | OutOfMemoryError e) { // a huge photo may not fit in memory
+            logger.warn("No thumbnail for item {} ({}): {}", item.getId(), item.getFormat(), e.toString());
+            deleteQuietly(thumbnailPath);
+            return null;
         }
-
-        if (contents != null) {
-            Files.write(getThumbnailPath(item), contents);
-        }
-
-        return contents;
     }
 
-    private byte[] createThumbnail(Path itemPath) throws IOException {
+    private byte[] createThumbnail(Path itemPath, String format) throws IOException {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        Thumbnails.of(itemPath.toFile()).size(200, 200).keepAspectRatio(true).toOutputStream(baos);
+        Thumbnails.Builder<File> thumbnail = Thumbnails.of(itemPath.toFile()).size(200, 200).keepAspectRatio(true);
+        if (!TRANSPARENT_FORMATS.contains(format.toLowerCase())) {
+            thumbnail.outputFormat(StoredItemThumbnail.THUMBNAIL_FORMAT);
+        }
+        thumbnail.toOutputStream(baos);
         return baos.toByteArray();
     }
 
     private byte[] createVideoThumbnail(Path itemPath) throws IOException {
+        byte[] contents = createVideoThumbnail(itemPath, "1");
+        if (contents.length == 0) { // the video is shorter
+            contents = createVideoThumbnail(itemPath, "0");
+        }
+        if (contents.length == 0) {
+            throw new IOException("ffmpeg could not read any image");
+        }
+        return contents;
+    }
+
+    /** The image of a second of the video, or nothing if there is none. */
+    private byte[] createVideoThumbnail(Path itemPath, String second) throws IOException {
         Path tempThumbnail = Files.createTempFile("vthumb", ".jpg");
+        Process process = null;
         try {
-            ProcessBuilder pb = new ProcessBuilder(
+            process = new ProcessBuilder(
                     "ffmpeg", "-y", "-i", itemPath.toString(),
-                    "-ss", "00:00:01.000", "-vframes", "1",
+                    "-ss", second, "-vframes", "1",
                     "-vf", "scale=200:200:force_original_aspect_ratio=decrease",
                     "-f", "image2",
-                    tempThumbnail.toString());
-            Process process = pb.start();
-            int exitCode = process.waitFor();
-            if (exitCode == 0 && Files.exists(tempThumbnail)) {
-                return Files.readAllBytes(tempThumbnail);
-            } else {
-                return null;
+                    tempThumbnail.toString())
+                    // it stops and waits when nobody reads what it writes
+                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+            if (!process.waitFor(FFMPEG_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                throw new IOException("ffmpeg has not finished in " + FFMPEG_TIMEOUT_SECONDS + " seconds");
             }
+            return process.exitValue() == 0 ? Files.readAllBytes(tempThumbnail) : new byte[0];
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("Video thumbnail generation interrupted", e);
         } finally {
+            if (process != null) {
+                process.destroyForcibly();
+            }
             Files.deleteIfExists(tempThumbnail);
         }
     }
