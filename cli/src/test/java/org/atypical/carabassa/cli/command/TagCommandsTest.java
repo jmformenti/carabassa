@@ -9,7 +9,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 import picocli.CommandLine;
 import picocli.CommandLine.ExitCode;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.PrintStream;
 import java.util.Comparator;
 import java.util.List;
@@ -87,6 +89,22 @@ class TagCommandsTest {
                 "-d", "ds", "-s", "race=SUP", "-n", "t", "-v", "2026-10-03", "-t", "DATE", "-f"));
         verify(api).addItemTag(1L, 5L, "t", "2026-10-03", "DATE");
         verify(api).addItemTag(1L, 6L, "t", "2026-10-03", "DATE");
+    }
+
+    @Test
+    void addTagToSeveralItemsWithoutConfirmationAddsNothing() throws Exception {
+        when(api.findByName("ds")).thenReturn(1L);
+        ItemRepresentation first = item(5L);
+        ItemRepresentation second = item(6L);
+        when(api.findItems(1L, "race=SUP", true)).thenReturn(List.of(first, second));
+        InputStream in = System.in;
+        System.setIn(new ByteArrayInputStream("\n".getBytes()));
+        try {
+            assertEquals(ExitCode.OK, run(new AddTagCommand(), "-d", "ds", "-s", "race=SUP", "-n", "t", "-v", "x"));
+        } finally {
+            System.setIn(in);
+        }
+        verify(api, never()).addItemTag(anyLong(), anyLong(), anyString(), any(), any());
     }
 
     @Test

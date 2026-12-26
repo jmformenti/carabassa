@@ -49,34 +49,30 @@ public class DeleteItemCommand implements Callable<Integer> {
         }
         try {
             Long datasetId = datasetApiService.findByName(dataset);
-            if (datasetId != null) {
-                List<ItemRepresentation> items;
-                if (noSearch) {
-                    items = datasetApiService.findItems(datasetId);
-                } else {
-                    items = datasetApiService.findItems(datasetId, searchString);
-                }
-                if (!items.isEmpty()) {
-                    if (force || InteractiveCommand.doConfirm(String.format(
-                            "This action cannot be reversed. You are going to delete %d items in dataset '%s'. Are you sure? [y|N] ",
-                            items.size(), dataset))) {
-                        total = items.size();
-                        for (ItemRepresentation itemRepresentation : items) {
-                            deleteItem(datasetId, itemRepresentation);
-                        }
-                        cmdLogger.info(String.format("Deleted %d of %d items (%d error)", deleted, total, error));
+            List<ItemRepresentation> items;
+            if (noSearch) {
+                items = datasetApiService.findItems(datasetId);
+            } else {
+                items = datasetApiService.findItems(datasetId, searchString);
+            }
+            if (!items.isEmpty()) {
+                if (force || InteractiveCommand.doConfirm(String.format(
+                        "This action cannot be reversed. You are going to delete %d items in dataset '%s'. Are you sure? [y|N] ",
+                        items.size(), dataset))) {
+                    total = items.size();
+                    for (ItemRepresentation itemRepresentation : items) {
+                        deleteItem(datasetId, itemRepresentation);
                     }
-                } else {
-                    cmdLogger.info("No items found.");
+                    cmdLogger.info(String.format("Deleted %d of %d items (%d error)", deleted, total, error));
                 }
             } else {
-                cmdLogger.info("No dataset found.");
+                cmdLogger.info("No items found.");
             }
         } catch (ApiException e) {
             cmdLogger.error("API error", e);
             return ExitCode.SOFTWARE;
         }
-        return ExitCode.OK;
+        return error == 0 ? ExitCode.OK : ExitCode.SOFTWARE;
     }
 
     private void deleteItem(Long datasetId, ItemRepresentation itemRepresentation) {

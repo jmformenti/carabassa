@@ -40,10 +40,6 @@ public class AddTagCommand extends AbstractItemTagCommand implements Callable<In
         }
         try {
             Long datasetId = datasetApiService.findByName(dataset);
-            if (datasetId == null) {
-                cmdLogger.info("No dataset found.");
-                return ExitCode.OK;
-            }
             List<ItemRepresentation> items = selectItems(datasetId);
             if (items.isEmpty()) {
                 cmdLogger.info("No items found.");

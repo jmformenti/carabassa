@@ -1,26 +1,41 @@
 package org.atypical.carabassa.cli.command;
 
+import org.atypical.carabassa.cli.service.DatasetApiService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.ExitCode;
+import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
+import picocli.CommandLine.ScopeType;
+import picocli.CommandLine.Spec;
 
 import java.util.concurrent.Callable;
 
 @Component
-@Command(name = "carabassa", mixinStandardHelpOptions = true, versionProvider = CarabassaVersion.class, subcommands = {
+@Command(name = "carabassa", mixinStandardHelpOptions = true, versionProvider = CarabassaVersion.class,
+        exitCodeListHeading = "Exit codes:%n", exitCodeList = {
+        "0:everything went well.", "1:something failed, also when it is only one of the items.", "2:wrong use."},
+        subcommands = {
         CreateDatasetCommand.class, ListDatasetCommand.class, UpdateDatasetCommand.class, DeleteDatasetCommand.class,
         UploadDatasetCommand.class, ListItemsCommand.class, ReindexItemsCommand.class, DeleteItemCommand.class,
         ListTagsCommand.class, AddTagCommand.class, DeleteTagCommand.class})
 public class CarabassaCommand implements Callable<Integer> {
 
-    @Option(names = {"--token"}, description = "JWT token for authentication (or set CARABASSA_TOKEN env var)")
-    private String token;
+    @Autowired
+    private DatasetApiService datasetApiService;
+
+    @Spec
+    private CommandSpec spec;
+
+    @Option(names = {"--token"}, scope = ScopeType.INHERIT, description = "JWT token for authentication (or set CARABASSA_TOKEN env var)")
+    private void setToken(String token) {
+        datasetApiService.setToken(token);
+    }
 
     @Override
     public Integer call() {
-        new CommandLine(new CarabassaCommand()).usage(System.out);
+        spec.commandLine().usage(System.out);
         return ExitCode.OK;
     }
 }
