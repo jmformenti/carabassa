@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { nextTick } from 'vue'
 import ItemSearch from '~/components/ItemSearch.vue'
@@ -6,9 +6,9 @@ import ItemSearch from '~/components/ItemSearch.vue'
 describe('ItemSearch', () => {
   let wrapper
 
-  const mountSearch = async (props = {}) => {
-    vi.spyOn(useNuxtApp().$carabassa, 'getTagInfos').mockResolvedValue([])
-    wrapper = await mountSuspended(ItemSearch, { props })
+  const mountSearch = async (props = {}, tagInfos = []) => {
+    vi.spyOn(useNuxtApp().$carabassa, 'getTagInfos').mockResolvedValue(tagInfos)
+    wrapper = await mountSuspended(ItemSearch, { props, attachTo: document.body })
     return wrapper
   }
 
@@ -50,5 +50,45 @@ describe('ItemSearch', () => {
     await nextTick()
 
     expect(events).toEqual([['update:modelValue', null], ['search']])
+  })
+
+  describe('suggestions of values that contain quotes', () => {
+    let input
+
+    beforeEach(async () => {
+      vi.spyOn(useNuxtApp().$carabassa, 'getItemTagValues').mockResolvedValue(['it"s', 'the "old" town', 'Girona'])
+      await mountSearch({}, [{ tagName: 'place', type: 'STRING' }])
+      input = wrapper.find('#search-input')
+    })
+
+    const findSuggestion = (text) => vi.waitFor(() => {
+      const option = [...document.querySelectorAll('.v-list-item')].find(item => item.textContent.trim() === text)
+      expect(option).toBeTruthy()
+      return option
+    })
+
+    it.each([
+      ['place:the', 'the "old" town', 'place:"the \\"old\\" town" '],
+      ['place:it', 'it"s', 'place:"it\\"s" '],
+      ['place:gi', 'Girona', 'place:Girona ']
+    ])('completes %s as the server understands it', async (typed, suggestion, expected) => {
+      await input.setValue(typed)
+
+      const option = await findSuggestion(suggestion)
+      option.click()
+      await nextTick()
+
+      expect(input.element.value).toBe(expected)
+    })
+
+    it('are found again when the value is edited', async () => {
+      await input.setValue('place:"it\\"s"')
+      const beforeTheLastLetter = 'place:"it\\"'.length
+      input.element.setSelectionRange(beforeTheLastLetter, beforeTheLastLetter)
+
+      await input.trigger('click')
+
+      await findSuggestion('it"s')
+    })
   })
 })

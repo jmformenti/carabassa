@@ -7,7 +7,6 @@ import org.atypical.carabassa.core.model.SearchCriteria;
 import org.atypical.carabassa.core.model.enums.ItemType;
 import org.atypical.carabassa.core.model.enums.PeriodType;
 import org.atypical.carabassa.core.model.enums.SearchOperator;
-import org.atypical.carabassa.core.model.enums.ValueType;
 import org.atypical.carabassa.indexer.rdbms.entity.IndexedItemEntity;
 import org.atypical.carabassa.indexer.rdbms.entity.IndexedItemEntity_;
 import org.atypical.carabassa.indexer.rdbms.entity.TagEntity;
@@ -18,8 +17,7 @@ import org.springframework.data.util.Pair;
 
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
-import jakarta.persistence.criteria.Join;
-import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
@@ -87,13 +85,10 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
                         orders.add(builder.desc(root.get(order.getProperty())));
                     }
                 } else {
-                    // Assume it's a tag name, like "duplicated.group"
-                    Join<IndexedItemEntity, TagEntity> tagJoin = root.join(IndexedItemEntity_.TAGS, JoinType.LEFT);
-                    tagJoin.on(builder.equal(tagJoin.get(TagEntity_.NAME), order.getProperty()));
-                    if (order.isAscending()) {
-                        orders.add(builder.asc(tagJoin.get(TagEntity_.TEXT_VALUE)));
-                    } else {
-                        orders.add(builder.desc(tagJoin.get(TagEntity_.TEXT_VALUE)));
+                    // Assume it's a tag name, like "duplicated.group": the numbers are sorted as numbers
+                    for (Expression<?> value : List.of(tagNumber(order, query, builder, root),
+                            tagText(order, query, builder, root))) {
+                        orders.add(order.isAscending() ? builder.asc(value) : builder.desc(value));
                     }
                 }
             });
@@ -107,6 +102,31 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
         return builder.and(predicates.toArray(new Predicate[0]));
     }
 
+    // An item can have several values of the tag: the lowest one counts in ascending order, and the greatest in descending
+    private Subquery<Double> tagNumber(Sort.Order order, CriteriaQuery<?> query, CriteriaBuilder builder,
+            Root<IndexedItemEntity> root) {
+        Subquery<Double> subquery = query.subquery(Double.class);
+        Root<TagEntity> tag = subquery.from(TagEntity.class);
+        Expression<Double> number = numberOf(builder, tag);
+        return subquery.select(order.isAscending() ? builder.min(number) : builder.max(number))
+                .where(hasName(order, builder, root, tag));
+    }
+
+    private Subquery<String> tagText(Sort.Order order, CriteriaQuery<?> query, CriteriaBuilder builder,
+            Root<IndexedItemEntity> root) {
+        Subquery<String> subquery = query.subquery(String.class);
+        Root<TagEntity> tag = subquery.from(TagEntity.class);
+        Expression<String> text = tag.get(TagEntity_.TEXT_VALUE);
+        // only of the values that are not numbers, or it would break the ties before the next field to sort by
+        return subquery.select(order.isAscending() ? builder.least(text) : builder.greatest(text))
+                .where(hasName(order, builder, root, tag), builder.isNull(numberOf(builder, tag)));
+    }
+
+    private Predicate hasName(Sort.Order order, CriteriaBuilder builder, Root<IndexedItemEntity> root, Root<TagEntity> tag) {
+        return builder.and(builder.equal(tag.get(TagEntity_.ITEM_ID), root.get(IndexedItemEntity_.ID)),
+                builder.equal(tag.get(TagEntity_.NAME), order.getProperty()));
+    }
+
     private Predicate toPredicateFromCondition(SearchCondition condition, Root<IndexedItemEntity> root,
                                                CriteriaQuery<?> query, CriteriaBuilder builder) {
 
@@ -116,7 +136,7 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
             Pair<Instant, Instant> periodDates;
             switch (condition.getKey()) {
                 case ATTR_ID:
-                    return builder.equal(root.get(IndexedItemEntity_.ID), condition.getValue().toString());
+                    return builder.equal(root.get(IndexedItemEntity_.ID), parseId(condition.getValue().toString()));
                 case ATTR_TYPE:
                     return builder.equal(root.get(IndexedItemEntity_.TYPE),
                             ItemType.fromCode(condition.getValue().toString()));
@@ -142,15 +162,8 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
                    condition.getOperation() == SearchOperator.LESS_THAN_EQUAL ||
                    condition.getOperation() == SearchOperator.GREATER_THAN_EQUAL) {
             if (ATTR_ID.equals(condition.getKey())) {
-                if (condition.getOperation() == SearchOperator.LESS_THAN) {
-                    return builder.lessThan(root.get(IndexedItemEntity_.ID), condition.getValue().toString());
-                } else if (condition.getOperation() == SearchOperator.GREATER_THAN) {
-                    return builder.greaterThan(root.get(IndexedItemEntity_.ID), condition.getValue().toString());
-                } else if (condition.getOperation() == SearchOperator.LESS_THAN_EQUAL) {
-                    return builder.lessThanOrEqualTo(root.get(IndexedItemEntity_.ID), condition.getValue().toString());
-                } else if (condition.getOperation() == SearchOperator.GREATER_THAN_EQUAL) {
-                    return builder.greaterThanOrEqualTo(root.get(IndexedItemEntity_.ID), condition.getValue().toString());
-                }
+                return compare(builder, root.<Long>get(IndexedItemEntity_.ID), condition.getOperation(),
+                        parseId(condition.getValue().toString()));
             } else {
                 return existsNumericTagCondition(query, condition.getKey(), condition.getValue().toString(), condition.getOperation(), builder, root);
             }
@@ -185,51 +198,27 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
             if (op == null || op == SearchOperator.EQUAL) {
                 Predicate textPredicate = builder.equal(builder.lower(subRoot.get(TagEntity_.TEXT_VALUE)),
                         builder.lower(builder.literal(tagValue)));
-                Double number = parseNumber(tagValue);
+                BigDecimal number = parseNumber(tagValue);
                 if (number == null) {
                     subPredicates.add(textPredicate);
                 } else {
-                    // the text of a decimal depends on the server locale, so compare the number too
-                    subPredicates.add(builder.or(textPredicate, builder.and(
-                            builder.equal(subRoot.get(TagEntity_.VALUE_TYPE), ValueType.DOUBLE),
-                            builder.equal(subRoot.get(TagEntity_.DOUBLE_VALUE), number))));
+                    // the text of a decimal is rounded, so compare the number too
+                    subPredicates.add(builder.or(textPredicate,
+                            builder.equal(subRoot.get(TagEntity_.DOUBLE_VALUE), number.doubleValue()),
+                            isLong(number) ? builder.equal(subRoot.get(TagEntity_.LONG_VALUE), number.longValueExact())
+                                    : builder.disjunction()));
                 }
             } else {
-                Double val;
-                try {
-                    val = Double.parseDouble(tagValue);
-                } catch (NumberFormatException e) {
+                BigDecimal number = parseNumber(tagValue);
+                if (number == null) {
                     throw new IllegalArgumentException("Invalid numeric value for operator " + op + ": " + tagValue);
                 }
-                Predicate doublePredicate;
-                Predicate longPredicate;
-                switch(op) {
-                    case GREATER_THAN:
-                        doublePredicate = builder.greaterThan(subRoot.get(TagEntity_.DOUBLE_VALUE), val);
-                        longPredicate = builder.greaterThan(subRoot.get(TagEntity_.LONG_VALUE), val.longValue());
-                        break;
-                    case LESS_THAN:
-                        doublePredicate = builder.lessThan(subRoot.get(TagEntity_.DOUBLE_VALUE), val);
-                        longPredicate = builder.lessThan(subRoot.get(TagEntity_.LONG_VALUE), val.longValue());
-                        break;
-                    case GREATER_THAN_EQUAL:
-                        doublePredicate = builder.greaterThanOrEqualTo(subRoot.get(TagEntity_.DOUBLE_VALUE), val);
-                        longPredicate = builder.greaterThanOrEqualTo(subRoot.get(TagEntity_.LONG_VALUE), val.longValue());
-                        break;
-                    case LESS_THAN_EQUAL:
-                        doublePredicate = builder.lessThanOrEqualTo(subRoot.get(TagEntity_.DOUBLE_VALUE), val);
-                        longPredicate = builder.lessThanOrEqualTo(subRoot.get(TagEntity_.LONG_VALUE), val.longValue());
-                        break;
-                    default:
-                        throw new IllegalArgumentException("Unsupported operation for numeric tag search");
-                }
-                Predicate isDouble = builder.equal(subRoot.get(TagEntity_.VALUE_TYPE), ValueType.DOUBLE);
-                Predicate isLong = builder.equal(subRoot.get(TagEntity_.VALUE_TYPE), ValueType.LONG);
-
+                Expression<Long> longValue = subRoot.get(TagEntity_.LONG_VALUE);
+                // compared as a whole number if possible: as decimals, the biggest ones lose their last digits
                 subPredicates.add(builder.or(
-                    builder.and(isDouble, doublePredicate),
-                    builder.and(isLong, longPredicate)
-                ));
+                        compare(builder, subRoot.<Double>get(TagEntity_.DOUBLE_VALUE), op, number.doubleValue()),
+                        isLong(number) ? compare(builder, longValue, op, number.longValueExact())
+                                : compare(builder, builder.toDouble(longValue), op, number.doubleValue())));
             }
         }
 
@@ -237,13 +226,41 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
         return builder.exists(subquery);
     }
 
-    private Double parseNumber(String value) {
+    private <T extends Comparable<T>> Predicate compare(CriteriaBuilder builder, Expression<T> number, SearchOperator op,
+            T value) {
+        return switch (op) {
+            case GREATER_THAN -> builder.greaterThan(number, value);
+            case LESS_THAN -> builder.lessThan(number, value);
+            case GREATER_THAN_EQUAL -> builder.greaterThanOrEqualTo(number, value);
+            case LESS_THAN_EQUAL -> builder.lessThanOrEqualTo(number, value);
+            default -> throw new IllegalArgumentException("Unsupported operation for a number: " + op);
+        };
+    }
+
+    private Expression<Double> numberOf(CriteriaBuilder builder, Root<TagEntity> tag) {
+        return builder.coalesce(tag.<Double>get(TagEntity_.DOUBLE_VALUE), builder.toDouble(tag.<Long>get(TagEntity_.LONG_VALUE)));
+    }
+
+    private Long parseId(String value) {
+        try {
+            return Long.valueOf(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid id: " + value);
+        }
+    }
+
+    private BigDecimal parseNumber(String value) {
         try {
             // BigDecimal, unlike Double.parseDouble, rejects texts such as "10.5d" or "NaN"
-            return new BigDecimal(value).doubleValue();
+            return new BigDecimal(value);
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private boolean isLong(BigDecimal number) {
+        return number.stripTrailingZeros().scale() <= 0 && number.compareTo(BigDecimal.valueOf(Long.MIN_VALUE)) >= 0
+                && number.compareTo(BigDecimal.valueOf(Long.MAX_VALUE)) <= 0;
     }
 
     private Predicate resolveTagNamePredicate(CriteriaBuilder builder, Root<TagEntity> subRoot, String tagName) {

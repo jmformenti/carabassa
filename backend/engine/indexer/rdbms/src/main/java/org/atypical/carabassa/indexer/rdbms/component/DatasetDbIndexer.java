@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,9 +43,9 @@ import org.atypical.carabassa.indexer.rdbms.repository.TagInfoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import org.springframework.util.Assert;
 
@@ -229,21 +230,13 @@ public class DatasetDbIndexer implements DatasetIndexer {
 
     @Override
     public Page<IndexedItem> findItems(Dataset dataset, Pageable pageable) {
-        SearchCriteria emptyCriteria = new SearchCriteriaImpl();
-        Sort sort = pageable.getSort();
-        Pageable unsortedPageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
-        return indexedItemRepository.findAll(new ItemSpecification(dataset, emptyCriteria, sort), unsortedPageable)
-                .map(item -> item);
+        return findSortedItems(dataset, new SearchCriteriaImpl(), pageable);
     }
 
     @Override
     public Page<IndexedItem> findItems(Dataset dataset, SearchCriteria searchCriteria, Pageable pageable) {
         Assert.notNull(searchCriteria, "Search criteria can not be null.");
-        SearchCriteria resolvedCriteria = resolveTagAliases(searchCriteria);
-        Sort sort = pageable.getSort();
-        Pageable unsortedPageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
-        return indexedItemRepository.findAll(new ItemSpecification(dataset, resolvedCriteria, sort), unsortedPageable)
-                .map(item -> item);
+        return findSortedItems(dataset, resolveTagAliases(searchCriteria), pageable);
     }
 
     @Override
@@ -256,7 +249,9 @@ public class DatasetDbIndexer implements DatasetIndexer {
     @Override
     public Page<String> findDistinctTagValuesByName(Dataset dataset, String tagName, Pageable pageable) {
         String resolvedTagName = resolveTagAlias(tagName);
-        return indexedItemRepository.findDistinctTagValuesByName(dataset, resolvedTagName, pageable);
+        // the query has its own order and fails with any other
+        Pageable unsortedPageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        return indexedItemRepository.findDistinctTagValuesByName(dataset, resolvedTagName, unsortedPageable);
     }
 
     @Override
@@ -271,7 +266,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
     public IndexedItem reindex(Dataset dataset, Long itemId, Resource inputItem)
             throws EntityNotFoundException, IOException {
         IndexedItem item = findItemById(dataset, itemId);
-        item.getTags().clear();
+        item.getTags().removeIf(tag -> tag.getName().startsWith(Tagger.TAG_PREFIX));
         setMetaInfo(item, inputItem);
         item.setModification(Instant.now());
         update(dataset);
@@ -281,6 +276,15 @@ public class DatasetDbIndexer implements DatasetIndexer {
     @Override
     public Dataset update(Dataset dataset) {
         return datasetRepository.save((DatasetEntity) dataset);
+    }
+
+    private Page<IndexedItem> findSortedItems(Dataset dataset, SearchCriteria searchCriteria, Pageable pageable) {
+        // the specification sorts the items, because the repository does not know how to sort by a tag
+        Page<IndexedItemEntity> page = indexedItemRepository.findAll(
+                new ItemSpecification(dataset, searchCriteria, pageable.getSort()),
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
+        // the page keeps the order that was asked for, or the link to the next one would lose it
+        return new PageImpl<>(new ArrayList<>(page.getContent()), pageable, page.getTotalElements());
     }
 
     private SearchCriteria resolveTagAliases(SearchCriteria searchCriteria) {

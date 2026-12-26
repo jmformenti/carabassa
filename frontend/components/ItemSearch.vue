@@ -118,6 +118,7 @@
 
 <script setup>
 import { ref, watch, nextTick, onMounted, computed } from 'vue'
+import { quoteIfNeeded } from '~/utils/itemUtils'
 
 const props = defineProps({
   modelValue: {
@@ -229,9 +230,9 @@ const handleInput = async () => {
     const key = match[1] || match[2]
     let val = match[3]
 
-    // If the value is already quoted, strip the starting quote for filtering
+    // If the value is already quoted, read it as the server does for filtering
     if (val.startsWith('"')) {
-      val = val.substring(1)
+      val = val.substring(1).replace(/\\(["\\])/g, '$1')
     }
 
     // Find tag info
@@ -281,15 +282,7 @@ const selectSuggestion = (suggestion) => {
   if (!match) return
 
   const text = searchString.value
-  let finalSuggestion = suggestion
-  if (suggestion.includes(' ')) {
-    // Escape internal double-quotes before wrapping
-    const escaped = suggestion.replace(/"/g, '\\"')
-    finalSuggestion = `"${escaped}"`
-  }
-
-  const newText = text.substring(0, match.start) + finalSuggestion + ' ' + text.substring(match.end)
-  searchString.value = newText
+  searchString.value = text.substring(0, match.start) + quoteIfNeeded(suggestion) + ' ' + text.substring(match.end)
   menu.value = false
 
   // Refocus input

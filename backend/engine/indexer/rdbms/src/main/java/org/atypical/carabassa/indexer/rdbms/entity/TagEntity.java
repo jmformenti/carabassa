@@ -19,15 +19,17 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
-import java.text.DateFormat;
 import java.text.DecimalFormat;
-import java.text.SimpleDateFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.Locale;
 
 import jakarta.persistence.CascadeType;
 
@@ -43,8 +45,7 @@ public class TagEntity implements Tag {
 
     private static final int MAX_TEXT_LENGTH = 255;
 
-    private static final DecimalFormat df = new DecimalFormat("#,###.##");
-    private static final DateFormat formatter = new SimpleDateFormat("yyyy-MM-dd");
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ISO_LOCAL_DATE.withZone(ZoneOffset.UTC);
 
     private static final String DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
     private static final String TIMESTAMP_PATTERN = "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*$";
@@ -191,7 +192,7 @@ public class TagEntity implements Tag {
                 this.valueType = ValueType.DATE;
                 this.dateValue = parsedDate;
                 this.textValue = stringValue.matches(DATE_PATTERN) ? stringValue
-                        : formatter.format(Date.from(this.dateValue));
+                        : DATE_FORMAT.format(this.dateValue);
                 return;
             }
             this.valueType = ValueType.STRING;
@@ -210,11 +211,11 @@ public class TagEntity implements Tag {
         } else if (value instanceof Double) {
             this.valueType = ValueType.DOUBLE;
             this.doubleValue = (Double) value;
-            this.textValue = df.format(this.doubleValue);
+            this.textValue = formatDecimal(this.doubleValue);
         } else if (value instanceof Float) {
             this.valueType = ValueType.DOUBLE;
             this.doubleValue = ((Float) value).doubleValue();
-            this.textValue = df.format(this.doubleValue);
+            this.textValue = formatDecimal(this.doubleValue);
         } else if (value instanceof Boolean) {
             this.valueType = ValueType.BOOLEAN;
             this.booleanValue = (Boolean) value;
@@ -222,19 +223,19 @@ public class TagEntity implements Tag {
         } else if (value instanceof Instant) {
             this.valueType = ValueType.DATE;
             this.dateValue = (Instant) value;
-            this.textValue = formatter.format(Date.from(this.dateValue));
+            this.textValue = DATE_FORMAT.format(this.dateValue);
         } else if (value instanceof ZonedDateTime) {
             this.valueType = ValueType.DATE;
             this.dateValue = ((ZonedDateTime) value).toInstant();
-            this.textValue = formatter.format(Date.from(this.dateValue));
+            this.textValue = DATE_FORMAT.format(this.dateValue);
         } else if (value instanceof LocalDate) {
             this.valueType = ValueType.DATE;
             this.dateValue = ((LocalDate) value).atStartOfDay(ZoneId.of("UTC")).toInstant();
-            this.textValue = formatter.format(Date.from(this.dateValue));
+            this.textValue = DATE_FORMAT.format(this.dateValue);
         } else if (value instanceof Date) {
             this.valueType = ValueType.DATE;
             this.dateValue = ((Date) value).toInstant().atZone(ZoneId.of("UTC")).toInstant();
-            this.textValue = formatter.format(Date.from(this.dateValue));
+            this.textValue = DATE_FORMAT.format(this.dateValue);
         } else {
             // if not supported type save as string
             this.valueType = ValueType.STRING;
@@ -267,7 +268,7 @@ public class TagEntity implements Tag {
                 } else {
                     this.doubleValue = Double.valueOf(stringValue);
                 }
-                this.textValue = df.format(this.doubleValue);
+                this.textValue = formatDecimal(this.doubleValue);
                 break;
             case BOOLEAN:
                 if (value instanceof Boolean) {
@@ -286,13 +287,20 @@ public class TagEntity implements Tag {
                     this.dateValue = ((LocalDate) value).atStartOfDay(ZoneId.of("UTC")).toInstant();
                 } else {
                     this.dateValue = parseDate(stringValue);
+                    if (this.dateValue == null) {
+                        throw new IllegalArgumentException("Invalid date value: " + stringValue);
+                    }
                 }
-                this.textValue = formatter.format(Date.from(this.dateValue));
+                this.textValue = DATE_FORMAT.format(this.dateValue);
                 break;
             default:
                 this.valueType = ValueType.STRING;
                 this.textValue = StringUtils.left(stringValue, MAX_TEXT_LENGTH);
         }
+    }
+
+    private static String formatDecimal(Double value) {
+        return new DecimalFormat("#,###.##", DecimalFormatSymbols.getInstance(Locale.ENGLISH)).format(value);
     }
 
     private Instant parseDate(String stringValue) {

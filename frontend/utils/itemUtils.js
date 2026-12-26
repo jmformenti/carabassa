@@ -51,9 +51,11 @@ export const parseTagValue = (val) => {
 }
 
 const ISO_TIMESTAMP = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/
-const NEEDS_QUOTES = /[\s:<>=]/
+const NEEDS_QUOTES = /[\s:<>="]/
 
-const quoteIfNeeded = (text) => NEEDS_QUOTES.test(text) ? `"${text}"` : text
+// Writes a name or a value of a search in the syntax the backend understands: inside quotes,
+// \" is a quote and \\ a backslash.
+export const quoteIfNeeded = (text) => NEEDS_QUOTES.test(text) ? `"${text.replace(/["\\]/g, '\\$&')}"` : text
 
 // Builds the search of the items that have a tag, in the syntax the backend understands.
 export const buildTagSearch = (name, value) => {

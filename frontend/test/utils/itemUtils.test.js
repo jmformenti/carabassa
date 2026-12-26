@@ -77,6 +77,17 @@ describe('itemUtils', () => {
       expect(buildTagSearch('score', 'a=b')).toBe('score:"a=b"')
     })
 
+    it('escapes the quotes and the backslashes of what it quotes', () => {
+      expect(buildTagSearch('place', 'the "old" town')).toBe('place:"the \\"old\\" town"')
+      expect(buildTagSearch('place', 'it"s')).toBe('place:"it\\"s"')
+      expect(buildTagSearch('folder', 'C:\\photos')).toBe('folder:"C:\\\\photos"')
+      expect(buildTagSearch('the "old" name', 'x')).toBe('"the \\"old\\" name":x')
+    })
+
+    it('leaves a backslash as it is when it quotes nothing', () => {
+      expect(buildTagSearch('folder', 'summer\\2019')).toBe('folder:summer\\2019')
+    })
+
     it('searches a date by its day', () => {
       expect(buildTagSearch('day', '2025-04-06T00:00:00Z')).toBe('day:2025-04-06')
     })

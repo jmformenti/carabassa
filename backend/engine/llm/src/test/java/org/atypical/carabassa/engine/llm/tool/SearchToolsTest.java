@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDate;
@@ -92,6 +93,8 @@ class SearchToolsTest {
         assertTrue(result.contains("\"Maria\""), result);
         assertTrue(result.contains("\"Marc\""), result);
         assertTrue(!result.contains("\"Pere\""), result);
+        // the service gives the values in alphabetical order: the tool knows nothing about its columns
+        verify(datasetService).findDistinctValuesByTagName(dataset, "person", PageRequest.of(0, 50));
     }
 
     @Test

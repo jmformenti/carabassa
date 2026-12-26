@@ -11,13 +11,15 @@ const PAGE_SIZE = 24
 const TAG_INFOS = [
   { tagName: 'place', alias: null, type: 'STRING', description: '' },
   { tagName: 'race', alias: 'race name', type: 'STRING', description: '' },
-  { tagName: 'day', alias: null, type: 'DATE', description: '' }
+  { tagName: 'day', alias: null, type: 'DATE', description: '' },
+  { tagName: 'title', alias: null, type: 'STRING', description: '' }
 ]
 
 const TAGS = [
   { id: 11, name: 'place', value: 'Barcelona' },
   { id: 12, name: 'race', value: 'Cursa de les Aixetes' },
-  { id: 13, name: 'day', value: '2025-04-06T00:00:00Z' }
+  { id: 13, name: 'day', value: '2025-04-06T00:00:00Z' },
+  { id: 14, name: 'title', value: 'the "old" town' }
 ]
 
 const makeItem = (id) => ({
@@ -45,7 +47,8 @@ const ITEMS_BY_SEARCH = {
   'place:Barcelona': [1, 2],
   '"race name":"Cursa de les Aixetes"': [2],
   'day:2025-04-06': [3],
-  'place:Girona': [4]
+  'place:Girona': [4],
+  'title:"the \\"old\\" town"': [1, 4]
 }
 
 describe('Filtering the list by a tag of an item', () => {
@@ -133,6 +136,15 @@ describe('Filtering the list by a tag of an item', () => {
     await filterByTag('day')
 
     await expectFilteredBy('day:2025-04-06')
+  })
+
+  it('finds a value that contains quotes', async () => {
+    await openList()
+    await openItem(1)
+
+    await filterByTag('title')
+
+    await expectFilteredBy('title:"the \\"old\\" town"')
   })
 
   it('replaces the search of the list that the item was opened from', async () => {
