@@ -4,6 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 import AskPage from '~/pages/ask.vue'
 import { useAuthStore } from '~/stores/auth'
 import { useDatasetStore } from '~/stores/dataset'
+import { giveHeightToTheItems, scrollToTheEnd } from '../helpers/scroll'
 
 const DATASET = { id: 7, name: 'holidays' }
 const PAGE_SIZE = 24
@@ -70,6 +71,7 @@ describe('Ask page', () => {
     carabassa = useNuxtApp().$carabassa
     useAuthStore().setSession({ token: 'token', username: 'alice', role: 'USER' })
     useDatasetStore().$reset()
+    giveHeightToTheItems()
   })
 
   afterEach(() => {
@@ -245,11 +247,11 @@ describe('Ask page', () => {
       await pressEnter()
       await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
 
-      window.dispatchEvent(new Event('scroll'))
+      scrollToTheEnd()
       await vi.waitFor(() => expect(shownIds()).toHaveLength(47))
-      window.dispatchEvent(new Event('scroll'))
+      scrollToTheEnd()
       await vi.waitFor(() => expect(shownIds()).toHaveLength(50))
-      window.dispatchEvent(new Event('scroll'))
+      scrollToTheEnd()
       await flushPromises()
 
       expect(shownIds()).toEqual(makeItems(1, 50).map(item => item.id))
@@ -267,11 +269,52 @@ describe('Ask page', () => {
       await pressEnter()
       await vi.waitFor(() => expect(shownIds()).toHaveLength(3))
 
-      window.dispatchEvent(new Event('scroll'))
+      scrollToTheEnd()
       await flushPromises()
 
       expect(getItems).not.toHaveBeenCalled()
       expect(shownIds()).toEqual([1, 2, 3])
+    })
+
+    it('says that a page failed and loads it when asked to', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(carabassa, 'askItems').mockResolvedValue(askAnswer(makeItems(1, 24), 30, 'Summary', 'tag:beach'))
+      const getItems = vi.spyOn(carabassa, 'getItems')
+        .mockRejectedValueOnce(new Error('Failed to fetch'))
+        .mockResolvedValue(itemPage(makeItems(25, 30), 30, 2))
+      await mountAsk()
+      await typeQuestion('beach photos')
+      await pressEnter()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('6 items left'))
+
+      scrollToTheEnd()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Could not load more items.'))
+      expect(shownIds()).toHaveLength(24)
+      await wrapper.findAll('.v-btn').find(button => button.text() === 'Retry').trigger('click')
+
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(30))
+      expect(wrapper.text()).not.toContain('Could not load more items.')
+      expect(getItems.mock.calls.map(([page]) => page)).toEqual([1, 1])
+    })
+
+    it('forgets the failed page with a new question', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(carabassa, 'askItems')
+        .mockResolvedValueOnce(askAnswer(makeItems(1, 24), 30, 'Summary', 'tag:beach'))
+        .mockResolvedValueOnce(askAnswer([makeItem(40)], 1, 'Other summary', 'tag:snow'))
+      vi.spyOn(carabassa, 'getItems').mockRejectedValue(new Error('Failed to fetch'))
+      await mountAsk()
+      await typeQuestion('beach photos')
+      await pressEnter()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
+      scrollToTheEnd()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Could not load more items.'))
+
+      await typeQuestion('snow photos')
+      await pressEnter()
+
+      await vi.waitFor(() => expect(shownIds()).toEqual([40]))
+      expect(wrapper.text()).not.toContain('Could not load more items.')
     })
   })
 
@@ -304,6 +347,21 @@ describe('Ask page', () => {
       pressKey('Escape')
 
       await vi.waitFor(() => expect(activeOverlay()).toBeNull())
+    })
+
+    it('loads the next page when going past the last item', async () => {
+      vi.spyOn(carabassa, 'askItems').mockResolvedValue(askAnswer(makeItems(1, 24), 25, 'Summary', 'tag:beach'))
+      vi.spyOn(carabassa, 'getItems').mockResolvedValue(itemPage([makeItem(25)], 25, 2))
+      await mountAsk()
+      await typeQuestion('beach photos')
+      await pressEnter()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
+      await tile(24).find('.v-img').trigger('click')
+      await vi.waitFor(() => expect(overlayTitle()).toBe('photo-24.jpg'))
+
+      pressKey('ArrowRight')
+
+      await vi.waitFor(() => expect(overlayTitle()).toBe('photo-25.jpg'))
     })
   })
 })

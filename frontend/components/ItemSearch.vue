@@ -137,6 +137,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'update:sortField', 'update:sortDirection', 'search'])
 const { $carabassa } = useNuxtApp()
+const { getTagValues } = useTagValues()
 
 const searchString = ref(props.modelValue)
 const localSortField = ref(props.sortField)
@@ -208,8 +209,6 @@ const onMountedActions = async () => {
 
 onMounted(onMountedActions)
 
-const tagValuesCache = new Map()
-
 const handleInput = async () => {
   await nextTick()
   if (!textField.value) {
@@ -239,21 +238,7 @@ const handleInput = async () => {
     const tagInfo = (tagInfos.value || []).find(t => t.tagName === key || t.alias === key)
     if (tagInfo && tagInfo.type === 'STRING') {
       try {
-        let values;
-        if (tagValuesCache.has(tagInfo.tagName)) {
-          values = await tagValuesCache.get(tagInfo.tagName)
-        } else {
-          const promise = (async () => {
-            try {
-              return await $carabassa.getItemTagValues(tagInfo.tagName)
-            } catch (err) {
-              tagValuesCache.delete(tagInfo.tagName)
-              throw err
-            }
-          })()
-          tagValuesCache.set(tagInfo.tagName, promise)
-          values = await promise
-        }
+        const values = await getTagValues(tagInfo.tagName)
 
         suggestions.value = values.filter(v =>
           String(v || '').toLowerCase().startsWith(val.toLowerCase())

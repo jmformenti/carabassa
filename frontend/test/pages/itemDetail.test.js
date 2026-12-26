@@ -173,6 +173,21 @@ describe('Item detail page', () => {
       expect(addItemTag).toHaveBeenCalledWith(expect.objectContaining({ id: 6 }), { name: 'race.km', value: 10, type: 'LONG' })
     })
 
+    it('sends the real name when the alias of a tag that is not in the list is typed', async () => {
+      const internal = { tagName: 'meta.camera', alias: 'camera', type: 'STRING', internal: true }
+      vi.spyOn(carabassa, 'getTagInfos').mockResolvedValue([...TAG_INFOS, internal])
+      await mountWithItem()
+      const addItemTag = vi.spyOn(carabassa, 'addItemTag').mockResolvedValue({ id: 14 })
+      await openAddTagDialog()
+
+      await typeInto('Name', 'camera')
+      await typeInto('Value', 'Nikon')
+      dialogButton('Save').click()
+
+      await vi.waitFor(() => expect(addItemTag).toHaveBeenCalledTimes(1))
+      expect(addItemTag.mock.calls[0][1]).toEqual({ name: 'meta.camera', value: 'Nikon', type: 'STRING' })
+    })
+
     it.each([
       ['LONG', '10', 10],
       ['DOUBLE', '10.5', 10.5]
@@ -188,6 +203,21 @@ describe('Item detail page', () => {
 
       await vi.waitFor(() => expect(addItemTag).toHaveBeenCalledTimes(1))
       expect(addItemTag).toHaveBeenCalledWith(expect.objectContaining({ id: 6 }), { name: 'distance', value, type })
+    })
+
+    it('sends the type of the tag when it has one, whatever the number is', async () => {
+      const pace = { tagName: 'race.pace', alias: null, type: 'DOUBLE', description: '' }
+      vi.spyOn(carabassa, 'getPublicTagInfos').mockResolvedValue([...TAG_INFOS, pace])
+      await mountWithItem()
+      const addItemTag = vi.spyOn(carabassa, 'addItemTag').mockResolvedValue({ id: 14 })
+      await openAddTagDialog()
+
+      await choose('Name', 'race.pace')
+      await typeInto('Value', '5')
+      dialogButton('Save').click()
+
+      await vi.waitFor(() => expect(addItemTag).toHaveBeenCalledTimes(1))
+      expect(addItemTag.mock.calls[0][1]).toEqual({ name: 'race.pace', value: 5, type: 'DOUBLE' })
     })
 
     it('sends nothing when the value is missing', async () => {
@@ -216,6 +246,110 @@ describe('Item detail page', () => {
       expect(addItemTag).not.toHaveBeenCalled()
     })
 
+    it('sends Yes or No and a day of the calendar', async () => {
+      await mountWithItem()
+      const addItemTag = vi.spyOn(carabassa, 'addItemTag').mockResolvedValue({ id: 14 })
+      await openAddTagDialog()
+      await typeInto('Name', 'finisher')
+      await choose('Type', 'Boolean')
+      activeDialog().querySelector('.v-switch input').click()
+      dialogButton('Save').click()
+      await vi.waitFor(() => expect(addItemTag).toHaveBeenCalledTimes(1))
+      await vi.waitFor(() => expect(activeDialog()).toBeUndefined())
+
+      await openAddTagDialog()
+      await typeInto('Name', 'race day')
+      await choose('Type', 'Date')
+      dialogInput('Value').click()
+      const day = await vi.waitFor(() => {
+        const button = [...document.querySelectorAll('.v-date-picker-month__day-btn')].find(b => b.textContent.trim() === '15')
+        expect(button).toBeTruthy()
+        return button
+      })
+      day.click()
+      await vi.waitFor(() => expect(dialogInput('Value').value).toMatch(/^\d{4}-\d{2}-15$/))
+      const chosenDay = dialogInput('Value').value
+      dialogButton('Save').click()
+
+      await vi.waitFor(() => expect(addItemTag).toHaveBeenCalledTimes(2))
+      expect(addItemTag.mock.calls.map(([, tag]) => tag)).toEqual([
+        { name: 'finisher', value: true, type: 'BOOLEAN' },
+        { name: 'race day', value: chosenDay, type: 'DATE' }
+      ])
+    })
+
+    it('offers the values that the tag already has, and asks for them again only after adding that tag', async () => {
+      const getItemTagValues = vi.spyOn(carabassa, 'getItemTagValues').mockResolvedValue(['Barcelona', 'Roma'])
+      const addItemTag = vi.spyOn(carabassa, 'addItemTag').mockResolvedValue({ id: 14 })
+      const getItem = await mountWithItem()
+      const otherTag = { id: 14, name: 'distance', value: 'far' }
+      getItem.mockResolvedValue(makeItem([...BASE_TAGS, otherTag]))
+      await openAddTagDialog()
+      await typeInto('Name', 'distance')
+      await typeInto('Value', 'far')
+      dialogButton('Save').click()
+      await vi.waitFor(() => expect(tagChips()).toContain('distance: far'))
+      expect(getItemTagValues.mock.calls).toEqual([['place']])
+
+      getItem.mockResolvedValue(makeItem([...BASE_TAGS, otherTag, { id: 15, name: 'place', value: 'Roma' }]))
+      await openAddTagDialog()
+      await choose('Value', 'Roma')
+      dialogButton('Save').click()
+
+      await vi.waitFor(() => expect(tagChips()).toContain('place: Roma'))
+      expect(addItemTag.mock.calls[1][1]).toEqual({ name: 'place', value: 'Roma', type: 'STRING' })
+      expect(getItemTagValues.mock.calls).toEqual([['place'], ['place']])
+    })
+
+    it('asks for the values again when they could not be loaded', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const getItemTagValues = vi.spyOn(carabassa, 'getItemTagValues').mockResolvedValue(['Roma'])
+      getItemTagValues.mockRejectedValueOnce(new Error('Bad Gateway'))
+      await mountWithItem()
+      await openAddTagDialog()
+
+      await choose('Name', 'km')
+      await choose('Name', 'place')
+      await choose('Value', 'Roma')
+
+      expect(getItemTagValues.mock.calls).toEqual([['place'], ['place']])
+    })
+
+    it('does not offer the values of the tag that was chosen before', async () => {
+      const city = { tagName: 'city', alias: null, type: 'STRING', description: '' }
+      vi.spyOn(carabassa, 'getPublicTagInfos').mockResolvedValue([...TAG_INFOS, city])
+      let answerPlace
+      vi.spyOn(carabassa, 'getItemTagValues').mockImplementation(tagName =>
+        tagName === 'place' ? new Promise(resolve => { answerPlace = resolve }) : Promise.resolve(['Reus']))
+      await mountWithItem()
+      await openAddTagDialog()
+
+      await choose('Name', 'city')
+      answerPlace(['Roma'])
+      await flushPromises()
+      await choose('Value', 'Reus')
+
+      expect(menuOption('Roma')).toBeUndefined()
+      expect(dialogInput('Value').value).toBe('Reus')
+    })
+
+    it('starts again after Cancel, and keeps what was written when it is closed in another way', async () => {
+      await mountWithItem()
+      await openAddTagDialog()
+      await typeInto('Value', 'Lisboa')
+      activeDialog().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await vi.waitFor(() => expect(activeDialog()).toBeUndefined())
+      await openAddTagDialog()
+      expect(dialogInput('Value').value).toBe('Lisboa')
+
+      dialogButton('Cancel').click()
+      await vi.waitFor(() => expect(activeDialog()).toBeUndefined())
+      await openAddTagDialog()
+
+      expect(dialogInput('Value').value).toBe('')
+      expect(dialogField('Name').querySelector('.v-combobox__selection').textContent.trim()).toBe('place')
+    })
+
     it('shows the reason when adding fails', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       await mountWithItem()
@@ -229,6 +363,119 @@ describe('Item detail page', () => {
       await vi.waitFor(() => expect(notification()).toContain('Failed to add tag: Tag already exists'))
       expect(toastIcon('alert').classList).toContain('mdi')
       expect(toastIcon('alert').classList).toContain('mdi-alert')
+    })
+  })
+
+  describe('drawing a box', () => {
+    // The photo has 4000 x 3000 pixels, and takes 400 x 300 of the page, 10 px from its corner.
+    const showPhoto = async () => {
+      const photo = wrapper.find('img.media-content')
+      vi.spyOn(photo.element, 'naturalWidth', 'get').mockReturnValue(4000)
+      vi.spyOn(photo.element, 'naturalHeight', 'get').mockReturnValue(3000)
+      vi.spyOn(photo.element.parentElement, 'getBoundingClientRect')
+        .mockReturnValue({ left: 10, top: 10, width: 400, height: 300 })
+      await photo.trigger('load')
+      return photo
+    }
+    const mouse = (x, y) => ({ clientX: x, clientY: y })
+    const finger = (x, y) => ({ touches: [mouse(x, y)] })
+    const liftedFinger = (x, y) => ({ touches: [], changedTouches: [mouse(x, y)] })
+    const boxText = () => activeDialog()?.textContent.replace(/\s+/g, ' ')
+
+    it.each([
+      ['mouse', ['mousedown', mouse(110, 60)], ['mousemove', mouse(200, 90)], ['mouseup', mouse(210, 110)]],
+      ['a finger', ['touchstart', finger(110, 60)], ['touchmove', finger(200, 90)], ['touchend', liftedFinger(210, 110)]]
+    ])('opens the dialog with the box drawn with %s, in pixels of the photo, and sends it', async (_, ...events) => {
+      await mountWithItem()
+      const addItemTag = vi.spyOn(carabassa, 'addItemTag').mockResolvedValue({ id: 14 })
+      const photo = await showPhoto()
+
+      for (const [name, position] of events) await photo.trigger(name, position)
+
+      await vi.waitFor(() => expect(boxText()).toContain('X: 1000, Y: 500, W: 1000, H: 500'))
+      await typeInto('Name', 'dog')
+      await typeInto('Value', 'Bruna')
+      dialogButton('Save').click()
+      await vi.waitFor(() => expect(addItemTag).toHaveBeenCalledTimes(1))
+      expect(addItemTag.mock.calls[0][1]).toEqual({
+        name: 'dog', value: 'Bruna', type: 'STRING', boundingBox: { minX: 1000, minY: 500, width: 1000, height: 500 }
+      })
+    })
+
+    it('draws in any direction and stops at the edge of the photo', async () => {
+      await mountWithItem()
+      const photo = await showPhoto()
+
+      await photo.trigger('mousedown', mouse(110, 110))
+      await photo.trigger('mouseup', mouse(-50, 5))
+
+      await vi.waitFor(() => expect(boxText()).toContain('X: 0, Y: 0, W: 1000, H: 1000'))
+    })
+
+    it('ignores a click without drawing', async () => {
+      await mountWithItem()
+      const photo = await showPhoto()
+
+      await photo.trigger('mousedown', mouse(110, 60))
+      await photo.trigger('mouseup', mouse(110, 60))
+      await flushPromises()
+
+      expect(activeDialog()).toBeUndefined()
+    })
+
+    it('sends no box when it is removed in the dialog', async () => {
+      await mountWithItem()
+      const addItemTag = vi.spyOn(carabassa, 'addItemTag').mockResolvedValue({ id: 14 })
+      const photo = await showPhoto()
+      await photo.trigger('mousedown', mouse(110, 60))
+      await photo.trigger('mouseup', mouse(210, 110))
+      await vi.waitFor(() => expect(boxText()).toContain('X: 1000'))
+
+      activeDialog().querySelector('.mdi-delete').closest('button').click()
+
+      await vi.waitFor(() => expect(boxText()).toContain('Draw on the image to select a region (optional)'))
+      await typeInto('Name', 'dog')
+      await typeInto('Value', 'Bruna')
+      dialogButton('Save').click()
+      await vi.waitFor(() => expect(addItemTag).toHaveBeenCalledTimes(1))
+      expect(addItemTag.mock.calls[0][1]).toEqual({ name: 'dog', value: 'Bruna', type: 'STRING' })
+    })
+
+    it('forgets the box after Cancel', async () => {
+      await mountWithItem()
+      const photo = await showPhoto()
+      await photo.trigger('mousedown', mouse(110, 60))
+      await photo.trigger('mouseup', mouse(210, 110))
+      await vi.waitFor(() => expect(boxText()).toContain('X: 1000'))
+
+      dialogButton('Cancel').click()
+      await vi.waitFor(() => expect(activeDialog()).toBeUndefined())
+      await openAddTagDialog()
+
+      expect(boxText()).toContain('Draw on the image to select a region (optional)')
+    })
+
+    it('shows the boxes of the tags with their value once the photo is loaded', async () => {
+      const boundingBox = { minX: 100, minY: 200, width: 300, height: 400 }
+      await mountWithItem(makeItem([{ ...BASE_TAGS[0], boundingBox }, BASE_TAGS[1]]))
+      const boxes = () => wrapper.findAll('svg.drawing-layer rect').map(rect => rect.attributes())
+      expect(boxes()).toEqual([])
+
+      await showPhoto()
+
+      expect(boxes()).toMatchObject([{ x: '100', y: '200', width: '300', height: '400' }])
+      expect(wrapper.find('svg.drawing-layer text').text()).toBe('42')
+    })
+
+    it('shows the box of a tag starting with meta. only with Show all', async () => {
+      const boundingBox = { minX: 100, minY: 200, width: 300, height: 400 }
+      await mountWithItem(makeItem([{ ...BASE_TAGS[2], boundingBox }]))
+      await showPhoto()
+      expect(wrapper.find('svg.drawing-layer rect').exists()).toBe(false)
+
+      await wrapper.find('.show-all-toggle input').setValue(true)
+
+      expect(wrapper.find('svg.drawing-layer text').text()).toBe('Nikon')
     })
   })
 
@@ -263,6 +510,42 @@ describe('Item detail page', () => {
       await vi.waitFor(() => expect(tagChips()).toEqual(['km: 42']))
       expect(deleteItemTag).toHaveBeenCalledTimes(1)
       expect(deleteItemTag).toHaveBeenCalledWith(expect.objectContaining({ id: 6 }), 12)
+    })
+
+    it('shows the last tags, although the answer from before the deletion arrives later', async () => {
+      const getItem = await mountWithItem()
+      const added = { id: 14, name: 'distance', value: 'far' }
+      let answer
+      getItem.mockResolvedValue(makeItem([BASE_TAGS[0], added]))
+      getItem.mockImplementationOnce(() => new Promise(resolve => { answer = resolve }))
+      vi.spyOn(carabassa, 'addItemTag').mockResolvedValue({ id: 14 })
+      vi.spyOn(carabassa, 'deleteItemTag').mockResolvedValue()
+      await openAddTagDialog()
+      await typeInto('Name', 'distance')
+      await typeInto('Value', 'far')
+      dialogButton('Save').click()
+      await vi.waitFor(() => expect(answer).toBeTruthy())
+      await vi.waitFor(() => expect(activeDialog()).toBeUndefined())
+      await openDeleteTagDialog()
+      dialogButton('Delete').click()
+      await vi.waitFor(() => expect(tagChips()).toEqual(['km: 42', 'distance: far']))
+
+      answer(makeItem([...BASE_TAGS, added]))
+
+      await flushPromises()
+      expect(tagChips()).toEqual(['km: 42', 'distance: far'])
+    })
+
+    it('asks for the values of that tag again, as it may no longer have them', async () => {
+      const getItem = await mountWithItem()
+      getItem.mockResolvedValue(makeItem([BASE_TAGS[0], BASE_TAGS[2]]))
+      vi.spyOn(carabassa, 'deleteItemTag').mockResolvedValue()
+      await openDeleteTagDialog()
+
+      dialogButton('Delete').click()
+
+      await vi.waitFor(() => expect(tagChips()).toEqual(['km: 42']))
+      expect(carabassa.getItemTagValues.mock.calls).toEqual([['place'], ['place']])
     })
   })
 

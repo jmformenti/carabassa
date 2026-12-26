@@ -27,7 +27,7 @@
               auto-grow
               variant="outlined"
               color="grey-darken-2"
-              :disabled="loading"
+              :disabled="asking"
               @keydown.enter.exact.prevent="submit"
             />
           </v-col>
@@ -37,8 +37,8 @@
           <v-col class="d-flex">
             <v-btn
               color="orange-darken-2"
-              :loading="loading"
-              :disabled="!question.trim() || loading"
+              :loading="asking"
+              :disabled="!question.trim() || asking"
               prepend-icon="mdi-comment-question-outline"
               @click="submit"
             >
@@ -89,37 +89,28 @@
         <ItemList
           :items="items"
           :searched="searched"
-          :loading="loading || paginating"
-          @select="expandItem"
-          @toggle-favorite="onToggleFavorite"
+          :loading="asking || loading"
+          :left-items="leftItems"
+          :more-failed="moreFailed"
+          @select="viewItem"
+          @retry="loadMore"
         />
-
-        <v-row>
-          <v-col>
-            <div
-              v-if="leftItems > 0"
-              class="text-body-medium text-center mt-4"
-            >
-              {{ leftItems }} items left
-            </div>
-          </v-col>
-        </v-row>
       </div>
     </v-container>
 
     <ItemDetailOverlay
-      v-model="overlay"
-      :item="selectedItem"
+      v-model="isViewerOpen"
+      :item="viewedItem"
       :has-previous="hasPrevious"
       :has-next="hasNext"
-      @previous="previousImage"
-      @next="nextImage"
+      @previous="viewPrevious"
+      @next="viewNext"
     />
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed } from 'vue'
 import ItemList from '~/components/ItemList.vue'
 import ItemDetailOverlay from '~/components/ItemDetailOverlay.vue'
 import { useDatasetStore } from '~/stores/dataset'
@@ -130,48 +121,32 @@ const { $carabassa } = useNuxtApp()
 const question = ref('')
 const summary = ref('')
 const search = ref('')
-const items = ref([])
-const totalItems = ref(0)
-const totalPages = ref(0)
-const currentPage = ref(0)
-const pageSize = ref(24)
-const searched = ref(false)
-const loading = ref(false)
-const paginating = ref(false)
+const asking = ref(false)
 const askError = ref(null)
-const overlay = ref(false)
-const selectedItem = ref(null)
 
 const hasDataset = computed(() => !!datasetStore.dataset)
 
-const leftItems = computed(() => {
-  const left = totalItems.value - (currentPage.value + 1) * pageSize.value
-  return left > 0 ? left : 0
-})
+// The answer brings the first items, and its search gives the next ones
+const {
+  items, totalItems, searched, loading, moreFailed, leftItems, hasMore, clear, start, loadMore
+} = useItemPages((page, size) => $carabassa.getItems(page, size, search.value, 'archiveTime,desc'))
 
-const selectedIndex = computed(() => items.value.indexOf(selectedItem.value))
-const hasPrevious = computed(() => selectedIndex.value > 0)
-const hasNext = computed(() => selectedIndex.value < items.value.length - 1 || currentPage.value + 1 < totalPages.value)
+const {
+  isViewerOpen, viewedItem, hasPrevious, hasNext, viewItem, viewPrevious, viewNext
+} = useItemViewer({ items, hasMore, loadMore })
 
 const submit = async () => {
-  if (!question.value.trim() || loading.value || !hasDataset.value) return
-  loading.value = true
+  if (!question.value.trim() || asking.value || !hasDataset.value) return
+  asking.value = true
   askError.value = null
   summary.value = ''
   search.value = ''
-  items.value = []
-  totalItems.value = 0
-  totalPages.value = 0
-  currentPage.value = 0
-  searched.value = false
+  clear()
   try {
     const data = await $carabassa.askItems(question.value.trim())
     summary.value = data.summary || ''
     search.value = data.search || ''
-    items.value = data.items || []
-    totalItems.value = data.totalItems || 0
-    totalPages.value = items.value.length < totalItems.value ? Math.ceil(totalItems.value / pageSize.value) : 1
-    searched.value = true
+    start(data.items || [], data.totalItems || 0)
   } catch (err) {
     const status = err?.response?.status ?? err?.status
     const message = err?.data?.message ?? err?.response?._data?.message
@@ -184,91 +159,9 @@ const submit = async () => {
     }
     console.error(err)
   } finally {
-    loading.value = false
+    asking.value = false
   }
 }
-
-const loadNextPage = async () => {
-  if (paginating.value) return
-  if (!search.value) return
-  if (currentPage.value + 1 >= totalPages.value) return
-  paginating.value = true
-  try {
-    const next = currentPage.value + 1
-    const data = await $carabassa.getItems(next, pageSize.value, search.value, 'archiveTime,desc')
-    if (data._embedded) {
-      const incoming = data._embedded.itemRepresentationList || []
-      const seen = new Set(items.value.map(i => i.id))
-      for (const item of incoming) {
-        if (!seen.has(item.id)) items.value.push(item)
-      }
-      currentPage.value = next
-      totalPages.value = data.page.totalPages
-      totalItems.value = data.page.totalElements
-    }
-  } catch (err) {
-    console.error('Pagination error', err)
-  } finally {
-    paginating.value = false
-  }
-}
-
-const expandItem = (item) => {
-  selectedItem.value = item
-  overlay.value = true
-}
-
-watch(overlay, (open) => {
-  if (open) {
-    window.addEventListener('keydown', handleKeyDown)
-  } else {
-    window.removeEventListener('keydown', handleKeyDown)
-  }
-})
-
-const previousImage = () => {
-  if (selectedIndex.value > 0) {
-    selectedItem.value = items.value[selectedIndex.value - 1]
-  }
-}
-
-const nextImage = async () => {
-  if (selectedIndex.value < items.value.length - 1) {
-    selectedItem.value = items.value[selectedIndex.value + 1]
-  } else if (currentPage.value + 1 < totalPages.value) {
-    await loadNextPage()
-    if (items.value.length > selectedIndex.value + 1) {
-      selectedItem.value = items.value[selectedIndex.value + 1]
-    }
-  }
-}
-
-const handleKeyDown = (e) => {
-  if (!overlay.value) return
-  if (e.key === 'ArrowLeft') previousImage()
-  if (e.key === 'ArrowRight') nextImage()
-  if (e.key === 'Escape') overlay.value = false
-}
-
-const onToggleFavorite = () => {
-  // Favorite toggling is handled by ItemList; nothing to do here.
-}
-
-const handleScroll = () => {
-  const bottom = Math.ceil(document.documentElement.scrollTop + window.innerHeight) >= document.documentElement.offsetHeight
-  if (bottom && !loading.value && !paginating.value && currentPage.value + 1 < totalPages.value) {
-    loadNextPage()
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('scroll', handleScroll)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('scroll', handleScroll)
-  window.removeEventListener('keydown', handleKeyDown)
-})
 </script>
 
 <style scoped>

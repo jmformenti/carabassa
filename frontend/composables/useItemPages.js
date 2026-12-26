@@ -1,17 +1,19 @@
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 const PAGE_SIZE = 24
 
-// A list of items that grows page by page. `load(page, size)` asks the server for one page.
-// It can start with the items of a list that was loaded before.
-export const useItemPages = (load, { items: initialItems = [], totalItems: initialTotal = 0 } = {}) => {
-  const items = ref([...initialItems])
-  const totalItems = ref(initialTotal)
+// A list of items that grows page by page with the scroll. `load(page, size)` asks the server
+// for one page. It can begin with a list that was loaded before.
+export const useItemPages = (load, initialList = {}) => {
+  const items = ref([...(initialList.items ?? [])])
+  const totalItems = ref(initialList.totalItems ?? 0)
+  const searched = ref(initialList.searched ?? false)
   const loading = ref(false)
   const moreFailed = ref(false)
-  const nextPage = ref(Math.floor(initialItems.length / PAGE_SIZE))
+  const nextPage = ref(Math.floor(items.value.length / PAGE_SIZE))
   // Changes with every new list, to ignore the answers of the older ones
   let currentList = 0
+  let timesRemoved = 0
 
   const hasMore = computed(() =>
     items.value.length < totalItems.value && nextPage.value * PAGE_SIZE < totalItems.value)
@@ -23,26 +25,27 @@ export const useItemPages = (load, { items: initialItems = [], totalItems: initi
     const knownIds = new Set(items.value.map(item => item.id))
     const newItems = (data._embedded?.itemRepresentationList ?? []).filter(item => !knownIds.has(item.id))
     items.value.push(...newItems)
+    searched.value = true
     return newItems.length > 0
   }
 
-  // Asks for pages until one brings something new or there are no more.
-  // Returns false if another list was asked for meanwhile.
+  // Asks for pages until one brings something new or there are no more
   const loadNext = async () => {
     const list = currentList
     loading.value = true
     try {
-      let hasNewItems
+      let hasNewItems = false
       do {
+        const timesRemovedBefore = timesRemoved
         const data = await load(nextPage.value, PAGE_SIZE)
-        if (list !== currentList) return false
+        if (list !== currentList) return
+        // something was removed meanwhile, and others may have moved to an earlier page
+        if (timesRemoved !== timesRemovedBefore) continue
         hasNewItems = addPage(data)
         nextPage.value++
       } while (!hasNewItems && hasMore.value)
-      return true
     } catch (err) {
-      if (list !== currentList) return false
-      throw err
+      if (list === currentList) throw err
     } finally {
       if (list === currentList) loading.value = false
     }
@@ -53,6 +56,7 @@ export const useItemPages = (load, { items: initialItems = [], totalItems: initi
     items.value = []
     totalItems.value = 0
     nextPage.value = 0
+    searched.value = false
     loading.value = false
     moreFailed.value = false
   }
@@ -60,6 +64,15 @@ export const useItemPages = (load, { items: initialItems = [], totalItems: initi
   const reload = () => {
     clear()
     return loadNext()
+  }
+
+  // Begins with items that came in another way: the next pages go on from them
+  const start = (firstItems, total) => {
+    clear()
+    items.value = firstItems
+    totalItems.value = total
+    nextPage.value = Math.floor(firstItems.length / PAGE_SIZE)
+    searched.value = true
   }
 
   const loadMore = async () => {
@@ -78,9 +91,26 @@ export const useItemPages = (load, { items: initialItems = [], totalItems: initi
     const previousLength = items.value.length
     items.value = items.value.filter(item => !ids.includes(item.id))
     totalItems.value -= previousLength - items.value.length
-    // the items that come after them are now in an earlier page
+    // the items that come after them can now be in an earlier page
+    timesRemoved++
     nextPage.value = Math.min(nextPage.value, Math.floor(items.value.length / PAGE_SIZE))
   }
 
-  return { items, totalItems, loading, moreFailed, leftItems, hasMore, clear, reload, loadMore, remove }
+  // The body, and not the whole document: Vuetify fixes the document to the size of the window
+  // while something is open over the page, as the viewer
+  const loadMoreAtTheEnd = () => {
+    const isEndInSight = Math.floor(document.body.getBoundingClientRect().bottom) <= window.innerHeight
+    if (isEndInSight && !moreFailed.value) loadMore()
+  }
+
+  onMounted(() => window.addEventListener('scroll', loadMoreAtTheEnd))
+  onUnmounted(() => window.removeEventListener('scroll', loadMoreAtTheEnd))
+
+  // The end can still be in sight with the new items, and then there is nothing to scroll:
+  // in a tall window, or when a page brings only a few
+  watch(items, loadMoreAtTheEnd, { deep: 1, flush: 'post' })
+
+  return {
+    items, totalItems, searched, loading, moreFailed, leftItems, hasMore, clear, reload, start, loadMore, remove
+  }
 }

@@ -133,33 +133,18 @@
     </v-dialog>
 
     <!-- Delete Confirmation -->
-    <v-dialog
+    <ConfirmDialog
       v-model="dialogDelete"
+      title="Are you sure you want to delete this user?"
+      title-class="text-headline-small"
+      centered
       max-width="500px"
-    >
-      <v-card>
-        <v-card-title class="text-headline-small text-center">Are you sure you want to delete this user?</v-card-title>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn
-            color="orange-darken-4"
-            variant="text"
-            @click="closeDelete"
-          >
-            Cancel
-          </v-btn>
-          <v-btn
-            color="error"
-            variant="text"
-            :loading="deleting"
-            @click="deleteItemConfirm"
-          >
-            OK
-          </v-btn>
-          <v-spacer />
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+      color="orange-darken-4"
+      confirm-text="OK"
+      confirm-color="error"
+      :loading="deleting"
+      @confirm="deleteUser"
+    />
   </div>
 </template>
 
@@ -174,6 +159,7 @@ const dialog = ref(false)
 const dialogDelete = ref(false)
 const saving = ref(false)
 const deleting = ref(false)
+const userToDelete = ref(null)
 
 const users = ref([])
 const headers = [
@@ -228,21 +214,12 @@ const editUser = (item) => {
 }
 
 const confirmDelete = (item) => {
-  editedIndex.value = users.value.indexOf(item)
-  editedItem.value = Object.assign({}, item)
+  userToDelete.value = item
   dialogDelete.value = true
 }
 
 const close = () => {
   dialog.value = false
-  setTimeout(() => {
-    editedItem.value = Object.assign({}, defaultItem)
-    editedIndex.value = -1
-  }, 300)
-}
-
-const closeDelete = () => {
-  dialogDelete.value = false
   setTimeout(() => {
     editedItem.value = Object.assign({}, defaultItem)
     editedIndex.value = -1
@@ -268,12 +245,12 @@ const save = async () => {
   }
 }
 
-const deleteItemConfirm = async () => {
+const deleteUser = async () => {
   deleting.value = true
   try {
-    await $carabassa.deleteUser(editedItem.value.id)
+    await $carabassa.deleteUser(userToDelete.value.id)
     notifier.success('User deleted successfully')
-    closeDelete()
+    dialogDelete.value = false
     await fetchUsers()
   } catch (err) {
     notifier.alert('Error: ' + (err.message || 'Delete failed'))
