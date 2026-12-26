@@ -25,7 +25,7 @@ class ApplicationTest {
 
     private static final String API_URL = "carabassa.api-url";
     private static final String TOKEN_VARIABLE = "CARABASSA_TOKEN";
-    private static final int BIG_TAG_LENGTH = 1_000_000;
+    private static final int BIG_FILENAME_LENGTH = 1_000_000;
 
     private final List<String> authorizations = new CopyOnWriteArrayList<>();
     private HttpServer server;
@@ -36,8 +36,8 @@ class ApplicationTest {
         server.createContext("/api/dataset", this::findDatasets);
         server.createContext("/api/dataset/name/photos", exchange -> answer(exchange, "{\"id\":1}"));
         server.createContext("/api/dataset/1/item", exchange -> answer(exchange,
-                "{\"_embedded\":{\"itemRepresentationList\":[{\"id\":5,\"tags\":[{\"id\":10,\"name\":\"text\",\"value\":\""
-                        + "a".repeat(BIG_TAG_LENGTH) + "\"}]}]},\"page\":{\"totalPages\":1}}"));
+                "{\"_embedded\":{\"itemRepresentationList\":[{\"id\":5,\"filename\":\"" + "a".repeat(BIG_FILENAME_LENGTH)
+                        + "\",\"tags\":[{\"id\":10,\"name\":\"place\",\"value\":\"Roma\"}]}]},\"page\":{\"totalPages\":1}}"));
         server.start();
         System.setProperty(API_URL, "http://localhost:" + server.getAddress().getPort() + "/api/");
     }
@@ -79,8 +79,8 @@ class ApplicationTest {
     void listTagsWithBigAnswerAndWithoutToken(CapturedOutput output) {
         assertEquals(0, Application.run("list-tags", "-d", "photos"));
 
-        assertTrue(output.toString().contains("a".repeat(BIG_TAG_LENGTH)));
-        assertTrue(output.toString().contains("1 tags in 1 items."));
+        assertTrue(output.toString().contains("Roma"), output.toString());
+        assertTrue(output.toString().contains("1 tags in 1 items."), output.toString());
         // two requests, only one warning
         assertEquals(2, output.toString().split("No token provided", -1).length);
     }
