@@ -31,6 +31,18 @@ public class BoundingBoxEntity implements BoundingBox {
     @Column(nullable = false)
     private int height;
 
+    public BoundingBoxEntity() {
+        super();
+    }
+
+    public BoundingBoxEntity(BoundingBox boundingBox) {
+        super();
+        this.minX = boundingBox.getMinX();
+        this.minY = boundingBox.getMinY();
+        this.width = boundingBox.getWidth();
+        this.height = boundingBox.getHeight();
+    }
+
     public int getMinX() {
         return minX;
     }

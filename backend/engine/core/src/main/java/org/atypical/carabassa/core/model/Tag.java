@@ -1,5 +1,7 @@
 package org.atypical.carabassa.core.model;
 
+import org.atypical.carabassa.core.model.enums.ValueType;
+
 import java.time.Instant;
 
 public interface Tag {
@@ -14,6 +16,11 @@ public interface Tag {
     String getName();
 
     void setName(String name);
+
+    /** The type asked for the value, or null to deduce it from the value. */
+    default ValueType getValueType() {
+        return null;
+    }
 
     Object getValue();
 

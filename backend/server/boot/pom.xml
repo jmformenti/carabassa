@@ -18,8 +18,8 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>org.atypical.carabassa.server.adapters</groupId>
-            <artifactId>carabassa-adapter-rdbms-mapper</artifactId>
+            <groupId>org.atypical.carabassa.indexer</groupId>
+            <artifactId>carabassa-indexer-rdbms</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

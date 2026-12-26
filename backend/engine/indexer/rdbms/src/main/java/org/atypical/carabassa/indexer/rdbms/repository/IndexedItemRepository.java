@@ -20,21 +20,21 @@ public interface IndexedItemRepository
     Page<IndexedItem> findItems(Dataset dataset, Pageable pageable);
 
     @Query("select i.id, t from IndexedItemEntity i join i.tags t " +
-            "where i.dataset=:dataset and t.name=:tagName")
-    Page<Object[]> findItemTagsByName(Dataset dataset, String tagName, Pageable pageable);
+            "where i.dataset.id=:datasetId and t.name=:tagName")
+    Page<Object[]> findItemTagsByName(Long datasetId, String tagName, Pageable pageable);
 
     @Query(value = "select distinct t.textValue from IndexedItemEntity i join i.tags t " +
-            "where i.dataset=:dataset and t.name=:tagName and t.textValue is not null and t.textValue <> '' " +
+            "where i.dataset.id=:datasetId and t.name=:tagName and t.textValue is not null and t.textValue <> '' " +
             "order by t.textValue",
             countQuery = "select count(distinct t.textValue) from IndexedItemEntity i join i.tags t " +
-            "where i.dataset=:dataset and t.name=:tagName and t.textValue is not null and t.textValue <> ''")
-    Page<String> findDistinctTagValuesByName(Dataset dataset, String tagName, Pageable pageable);
+            "where i.dataset.id=:datasetId and t.name=:tagName and t.textValue is not null and t.textValue <> ''")
+    Page<String> findDistinctTagValuesByName(Long datasetId, String tagName, Pageable pageable);
 
-    @Query("from IndexedItemEntity where dataset=:dataset and id=:itemId")
-    Optional<IndexedItem> findItemById(Dataset dataset, Long itemId);
+    @Query("from IndexedItemEntity where dataset.id=:datasetId and id=:itemId")
+    Optional<IndexedItem> findItemById(Long datasetId, Long itemId);
 
-    @Query("from IndexedItemEntity where dataset=:dataset and hash=:hash")
-    Optional<IndexedItem> findItemByHash(Dataset dataset, String hash);
+    @Query("from IndexedItemEntity where dataset.id=:datasetId and hash=:hash")
+    Optional<IndexedItem> findItemByHash(Long datasetId, String hash);
 
     boolean existsByHash(String hash);
 

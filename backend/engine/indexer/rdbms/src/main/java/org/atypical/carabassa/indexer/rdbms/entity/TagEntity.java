@@ -84,8 +84,12 @@ public class TagEntity implements Tag {
         super();
         this.id = tag.getId();
         this.name = tag.getName();
-        this.setValue(tag.getValue());
-        this.boundingBox = tag.getBoundingBox();
+        if (tag.getValueType() == null) {
+            this.setValue(tag.getValue());
+        } else {
+            this.setValue(tag.getValue(), tag.getValueType());
+        }
+        this.boundingBox = tag.getBoundingBox() == null ? null : new BoundingBoxEntity(tag.getBoundingBox());
     }
 
     @PrePersist
@@ -118,6 +122,7 @@ public class TagEntity implements Tag {
         return creation;
     }
 
+    @Override
     public ValueType getValueType() {
         return valueType;
     }

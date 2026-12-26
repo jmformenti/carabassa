@@ -9,6 +9,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -107,7 +108,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
     public IndexedItem addItem(Dataset dataset, ItemType type, String originalFilename, Resource inputItem)
             throws IOException {
         Assert.notNull(inputItem, localizedMessage.getText(ITEM_NOT_NULL_MESSAGE_KEY));
-        IndexedItem indexedItem = build(type, originalFilename, inputItem);
+        IndexedItemEntity indexedItem = build(type, originalFilename, inputItem);
         // a photo can only be in one dataset
         if (indexedItemRepository.existsByHash(indexedItem.getHash())) {
             throw new EntityExistsException(localizedMessage.getText(ITEM_EXISTS_MESSAGE_KEY, indexedItem.getHash()));
@@ -123,23 +124,19 @@ public class DatasetDbIndexer implements DatasetIndexer {
         Assert.notNull(tag.getValue(), localizedMessage.getText(TAG_VALUE_NULL_MESSAGE_KEY));
 
         IndexedItem item = findItemById(dataset, itemId);
+        TagEntity newTag = new TagEntity(tag);
 
         Optional<Tag> existingTag = item.getTags().stream()
-                .filter(t -> t.getName().equals(tag.getName()) &&
-                        (t.getValue() == null ? tag.getValue() == null : t.getValue().equals(tag.getValue())))
+                .filter(t -> t.getName().equals(newTag.getName()) && Objects.equals(t.getValue(), newTag.getValue()))
                 .findFirst();
 
         if (existingTag.isPresent()) {
             return existingTag.get().getId();
         }
 
-        item.getTags().add(tag);
+        item.getTags().add(newTag);
         indexedItemRepository.flush();
-
-        // recover persisted tag to return id
-        item = findItemById(dataset, itemId);
-        Tag persistedTag = item.getTags().stream().filter(t -> tag.equals(t)).findFirst().get();
-        return persistedTag.getId();
+        return newTag.getId();
     }
 
     protected IndexedItemEntity build(ItemType type, String originalFilename, Resource inputItem) throws IOException {
@@ -168,13 +165,13 @@ public class DatasetDbIndexer implements DatasetIndexer {
         } else {
             DatasetEntity datasetEntity = new DatasetEntity(datasetName);
             datasetEntity.setDescription(dataset.getDescription());
-            return save(datasetEntity);
+            return datasetRepository.saveAndFlush(datasetEntity);
         }
     }
 
     @Override
     public void delete(Dataset dataset) {
-        datasetRepository.delete((DatasetEntity) dataset);
+        datasetRepository.delete(findEntityById(dataset.getId()));
         datasetRepository.flush();
     }
 
@@ -187,9 +184,10 @@ public class DatasetDbIndexer implements DatasetIndexer {
     @Override
     public void deleteItem(IndexedItem item) {
         // Deletes item in an efficient way to avoid problems with large sets
-        // performance in hibernate
-        indexedItemRepository.delete((IndexedItemEntity) item);
-        save(item.getDataset());
+        // performance in hibernate. A dataset that has already read its items would save this one again.
+        em.detach(findEntityById(item.getDataset().getId()));
+        indexedItemRepository.deleteById(item.getId());
+        indexedItemRepository.flush();
     }
 
     @Override
@@ -223,13 +221,13 @@ public class DatasetDbIndexer implements DatasetIndexer {
 
     @Override
     public IndexedItem findItemByHash(Dataset dataset, String hash) {
-        return indexedItemRepository.findItemByHash(dataset, hash).orElseThrow(
+        return indexedItemRepository.findItemByHash(dataset.getId(), hash).orElseThrow(
                 () -> new EntityNotFoundException(localizedMessage.getText(ITEM_HASH_NOT_FOUND_MESSAGE_KEY, hash)));
     }
 
     @Override
     public IndexedItem findItemById(Dataset dataset, Long itemId) {
-        return indexedItemRepository.findItemById(dataset, itemId).orElseThrow(
+        return indexedItemRepository.findItemById(dataset.getId(), itemId).orElseThrow(
                 () -> new EntityNotFoundException(localizedMessage.getText(ITEM_ID_NOT_FOUND_MESSAGE_KEY, itemId)));
     }
 
@@ -247,7 +245,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
     @Override
     public Page<ItemTagInfo> findItemTagsByName(Dataset dataset, String tagName, Pageable pageable) {
         String resolvedTagName = resolveTagAlias(tagName);
-        return indexedItemRepository.findItemTagsByName(dataset, resolvedTagName, pageable)
+        return indexedItemRepository.findItemTagsByName(dataset.getId(), resolvedTagName, pageable)
                 .map(tuple -> new ItemTagInfoImpl((Long) tuple[0], (Tag) tuple[1]));
     }
 
@@ -256,7 +254,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
         String resolvedTagName = resolveTagAlias(tagName);
         // the query has its own order and fails with any other
         Pageable unsortedPageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
-        return indexedItemRepository.findDistinctTagValuesByName(dataset, resolvedTagName, unsortedPageable);
+        return indexedItemRepository.findDistinctTagValuesByName(dataset.getId(), resolvedTagName, unsortedPageable);
     }
 
     @Override
@@ -287,16 +285,12 @@ public class DatasetDbIndexer implements DatasetIndexer {
         }
         entity.setName(name);
         entity.setDescription(dataset.getDescription());
-        return save(entity);
+        return datasetRepository.saveAndFlush(entity);
     }
 
     private DatasetEntity findEntityById(Long datasetId) {
         return datasetRepository.findById(datasetId).orElseThrow(() -> new EntityNotFoundException(
                 localizedMessage.getText(DATASET_ID_NOT_FOUND_MESSAGE_KEY, datasetId)));
-    }
-
-    private Dataset save(Dataset dataset) {
-        return datasetRepository.saveAndFlush((DatasetEntity) dataset);
     }
 
     private Page<IndexedItem> findSortedItems(Dataset dataset, SearchCriteria searchCriteria, Pageable pageable) {
@@ -365,13 +359,14 @@ public class DatasetDbIndexer implements DatasetIndexer {
                 || ATTR_MISSING_TAG.equals(key);
     }
 
-    private IndexedItem addItem(Dataset dataset, IndexedItem indexedItem) {
+    private IndexedItem addItem(Dataset dataset, IndexedItemEntity indexedItem) {
+        DatasetEntity datasetEntity = findEntityById(dataset.getId());
         // Saves item in an efficient way to avoid problems with large sets performance
         // in hibernate
-        indexedItem.setDataset(dataset);
-        indexedItem = indexedItemRepository.saveAndFlush((IndexedItemEntity) indexedItem);
+        indexedItem.setDataset(datasetEntity);
+        indexedItemRepository.saveAndFlush(indexedItem);
         // detach dataset from session to force reload next time is readed
-        em.detach(dataset);
+        em.detach(datasetEntity);
         return indexedItem;
     }
 
