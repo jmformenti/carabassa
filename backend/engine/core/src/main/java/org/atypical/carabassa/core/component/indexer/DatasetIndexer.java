@@ -7,18 +7,15 @@ import org.atypical.carabassa.core.model.IndexedItem;
 import org.atypical.carabassa.core.model.ItemTagInfo;
 import org.atypical.carabassa.core.model.SearchCriteria;
 import org.atypical.carabassa.core.model.Tag;
-import org.atypical.carabassa.core.model.enums.ItemType;
-import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
-import java.io.IOException;
 import java.util.List;
 
 public interface DatasetIndexer {
 
-    IndexedItem addItem(Dataset dataset, ItemType type, String originalFilename, Resource inputItem)
-            throws IOException, EntityExistsException;
+    /** Saves an item that has already been read from its file. */
+    IndexedItem addItem(Dataset dataset, IndexedItem item);
 
     Long addItemTag(Dataset dataset, Long itemId, Tag tag) throws EntityNotFoundException;
 
@@ -28,9 +25,12 @@ public interface DatasetIndexer {
 
     void deleteAll();
 
-    void deleteItem(IndexedItem item);
+    void deleteItem(Dataset dataset, IndexedItem item);
 
     void deleteItemTag(Dataset dataset, Long itemId, Long tagId) throws EntityNotFoundException;
+
+    /** Whether a photo is already in any dataset. */
+    boolean existsItem(String hash);
 
     List<Dataset> findAll();
 
@@ -44,18 +44,15 @@ public interface DatasetIndexer {
 
     IndexedItem findItemById(Dataset dataset, Long itemId) throws EntityNotFoundException;
 
-    Page<IndexedItem> findItems(Dataset dataset, Pageable pageable);
-
     Page<IndexedItem> findItems(Dataset dataset, SearchCriteria searchCriteria, Pageable pageable);
 
     Page<ItemTagInfo> findItemTagsByName(Dataset dataset, String tagName, Pageable pageable);
 
     Page<String> findDistinctTagValuesByName(Dataset dataset, String tagName, Pageable pageable);
 
-    Tag findItemTagById(Dataset dataset, Long itemId, Long tagId) throws EntityNotFoundException;
-
-    IndexedItem reindex(Dataset dataset, Long itemId, Resource inputItem) throws EntityNotFoundException, IOException;
-
     Dataset update(Dataset dataset);
+
+    /** Replaces the automatic tags and what is read from the file, and keeps the rest of the tags. */
+    IndexedItem updateItemMetadata(Dataset dataset, Long itemId, IndexedItem metadata) throws EntityNotFoundException;
 
 }

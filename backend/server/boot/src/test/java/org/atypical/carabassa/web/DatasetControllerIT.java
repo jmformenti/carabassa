@@ -765,6 +765,16 @@ public class DatasetControllerIT {
     }
 
     @Test
+    void addItemTagWithTypeInvalidToMissingItem() throws Exception {
+        // When / Then: the value is wrong for any item, so it does not matter that this one does not exist
+        mvc.perform(post("/api/dataset/{datasetId}/item/{itemId}/tag", createDataset(), 999) //
+                .contentType(MediaType.APPLICATION_JSON) //
+                .content("{\"name\":\"steps\",\"value\":\"many\",\"type\":\"LONG\"}")) //
+                .andExpect(status().isBadRequest()) //
+                .andExpect(jsonPath("$.message").value("Invalid number value: many"));
+    }
+
+    @Test
     void addItemTagNullValueInvalid() throws Exception {
         // Given
         String json = objectMapper.writeValueAsString(new TagEntityRepresentation(TAG_ID, TAG_NAME, null));

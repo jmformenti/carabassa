@@ -11,10 +11,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 @Component
-@Transactional(rollbackFor = Exception.class)
 public class TagInfoDbIndexer implements TagInfoIndexer {
 
     private static final String TAG_INFO_ID_NOT_FOUND_MESSAGE_KEY = "db.indexer.taginfo.id_not_found";
@@ -73,7 +73,7 @@ public class TagInfoDbIndexer implements TagInfoIndexer {
 
         String alias = tagInfo.getAlias();
         if (alias != null) {
-            java.util.Optional<TagInfoEntity> aliasMatch = tagInfoRepository.findByAlias(alias);
+            Optional<TagInfoEntity> aliasMatch = tagInfoRepository.findByAlias(alias);
             if (aliasMatch.isPresent() && !aliasMatch.get().getId().equals(existing.getId())) {
                 throw new EntityExistsException(
                         localizedMessage.getText(TAG_INFO_ALIAS_EXISTS_MESSAGE_KEY, alias));
@@ -108,5 +108,15 @@ public class TagInfoDbIndexer implements TagInfoIndexer {
     @Override
     public Page<TagInfo> findAll(Pageable pageable) {
         return tagInfoRepository.findAll(pageable).map(tagInfo -> tagInfo);
+    }
+
+    @Override
+    public Optional<TagInfo> findByAlias(String alias) {
+        return tagInfoRepository.findByAlias(alias).map(tagInfo -> tagInfo);
+    }
+
+    @Override
+    public Optional<TagInfo> findByAliasIgnoreCase(String alias) {
+        return tagInfoRepository.findFirstByAliasIgnoreCaseOrderById(alias).map(tagInfo -> tagInfo);
     }
 }

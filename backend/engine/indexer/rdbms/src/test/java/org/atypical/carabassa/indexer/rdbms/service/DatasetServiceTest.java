@@ -280,6 +280,42 @@ public class DatasetServiceTest {
     }
 
     @Test
+    void addItemNullType() throws EntityNotFoundException, IOException {
+        // GIVEN
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+        Resource resource = TestHelper.getImageResource("IMG_VALID.jpg");
+
+        // WHEN & THEN
+        assertThrows(IllegalArgumentException.class,
+                () -> datasetService.addItem(dataset, null, "IMG_VALID.jpg", resource));
+    }
+
+    @Test
+    void addItemInvalidDateInFilename() throws IOException, EntityExistsException, EntityNotFoundException {
+        // GIVEN
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+
+        // WHEN: the name has the form of a date, but the month 13 does not exist
+        IndexedItem indexedItem = datasetService.addItem(dataset, ItemType.IMAGE, "IMG_20201307_190102.jpg",
+                TestHelper.getImageResource("IMG_20200807_190102.jpg"));
+
+        // THEN
+        assertNull(indexedItem.getArchiveTime());
+        assertFalse(indexedItem.isArchived());
+    }
+
+    @Test
+    void addItemExistingInAnotherDataset() throws IOException, EntityExistsException, EntityNotFoundException {
+        // GIVEN
+        addItems(datasetService.findByName(DATASET_TEST_NAME), 1);
+        Dataset anotherDataset = datasetService.create(new DatasetImpl("another"));
+
+        // WHEN & THEN
+        assertThrows(EntityExistsException.class, () -> addItems(anotherDataset, 1));
+        assertEquals(0, datasetService.findItems(anotherDataset, PageRequest.of(0, 10)).getTotalElements());
+    }
+
+    @Test
     void addItemTagInvalid() throws EntityNotFoundException, IOException, EntityExistsException {
         final String FILENAME = "IMG_VALID.jpg";
         final String TAG_VALUE = "test";
@@ -684,7 +720,7 @@ public class DatasetServiceTest {
         assertNotNull(indexedItem.getId());
 
         // WHEN
-        Tag persistedHashTag = datasetService.findItemTagById(dataset, indexedItem.getId(), tagId);
+        Tag persistedHashTag = findTag(dataset, indexedItem.getId(), tagId);
 
         // THEN
         assertNotNull(persistedHashTag);
@@ -832,6 +868,57 @@ public class DatasetServiceTest {
             IndexedItem expected = expectedItem == 1 ? item1 : item2;
             assertEquals(expected.getId(), indexedItems.getContent().get(0).getId());
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            // search | expected items: 1 has the tag of "Stars", 2 the one of "stars" and 3 the one of "type"
+            // the parser writes the name before the operator in lower case, but not the one of missing_tag
+            "stars:5 | 2",
+            "Stars:5 | 2",
+            "missing_tag:Stars | 2 3",
+            "missing_tag:stars | 1 3",
+            "missing_tag:STARS | 2 3",
+            "missing_tag:type | 1 2",
+            "type:I | 1 2 3",
+            "type:5 | " })
+    void findItemsSearchAlias(String search, String expectedItems)
+            throws EntityNotFoundException, IOException, EntityExistsException {
+        // GIVEN: two aliases that only differ in the case, and another one that is a reserved word of the search
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+        List<Long> ids = addItems(dataset, 3);
+        addTagWithAlias(dataset, ids.get(0), "rating", "Stars");
+        addTagWithAlias(dataset, ids.get(1), "score", "stars");
+        addTagWithAlias(dataset, ids.get(2), "kind", "type");
+        entityManager.flush();
+
+        // WHEN
+        Page<IndexedItem> indexedItems = datasetService.findItems(dataset, SearchCriteriaParser.parse(search),
+                PageRequest.of(0, 10, Sort.by("id")));
+
+        // THEN
+        assertEquals(expectedItems == null ? "" : expectedItems, indexedItems.getContent().stream()
+                .map(item -> String.valueOf(ids.indexOf(item.getId()) + 1)).collect(Collectors.joining(" ")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            // name or alias, number of items with that tag: unlike in a search, the case has to be the same
+            "rating, 1",
+            "Stars, 1",
+            "STARS, 0" })
+    void findTagsAndValuesByAlias(String name, int expectedItems)
+            throws EntityNotFoundException, IOException, EntityExistsException {
+        // GIVEN
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+        addTagWithAlias(dataset, addItems(dataset, 1).get(0), "rating", "Stars");
+        entityManager.flush();
+
+        // WHEN & THEN
+        assertEquals(expectedItems,
+                datasetService.findItemTagsByName(dataset, name, PageRequest.of(0, 10)).getTotalElements());
+        assertEquals(expectedItems,
+                datasetService.findDistinctValuesByTagName(dataset, name, PageRequest.of(0, 10)).getTotalElements());
     }
 
     @ParameterizedTest
@@ -1137,7 +1224,7 @@ public class DatasetServiceTest {
         // THEN
         entityManager.clear();
         assertEquals(tagId, sameTagId);
-        Tag tag = datasetService.findItemTagById(dataset, itemId, tagId);
+        Tag tag = findTag(dataset, itemId, tagId);
         assertEquals(ValueType.LONG, tag.getValueType());
         assertEquals(7L, tag.getValue());
         assertEquals("1 2 30 40", "%d %d %d %d".formatted(tag.getBoundingBox().getMinX(), tag.getBoundingBox().getMinY(),
@@ -1154,7 +1241,7 @@ public class DatasetServiceTest {
         datasetService.reindex(dataset, itemId);
         datasetService.deleteItemTag(dataset, itemId, tagId);
         entityManager.clear();
-        assertThrows(EntityNotFoundException.class, () -> datasetService.findItemTagById(dataset, itemId, tagId));
+        assertNull(findTag(dataset, itemId, tagId));
         datasetService.deleteItem(dataset, itemId);
         assertEquals(0, datasetService.findItems(dataset, page).getTotalElements());
     }
@@ -1203,6 +1290,22 @@ public class DatasetServiceTest {
 
     private void addTag(Dataset dataset, Long itemId, String name, Object value) throws EntityNotFoundException {
         datasetService.addItemTag(dataset, itemId, new TagEntity(new TagImpl(name, value)));
+    }
+
+    private Tag findTag(Dataset dataset, Long itemId, Long tagId) throws EntityNotFoundException {
+        return datasetService.findItemById(dataset, itemId).getTags().stream()
+                .filter(tag -> tag.getId().equals(tagId)).findFirst().orElse(null);
+    }
+
+    /** Adds a tag with the value 5, and its definition with an alias. */
+    private void addTagWithAlias(Dataset dataset, Long itemId, String name, String alias)
+            throws EntityNotFoundException, EntityExistsException {
+        TagInfo tagInfo = new TagInfoImpl();
+        tagInfo.setTagName(name);
+        tagInfo.setAlias(alias);
+        tagInfo.setType(ValueType.LONG);
+        tagInfoService.create(tagInfo);
+        addTag(dataset, itemId, name, 5L);
     }
 
     /** The ids of the items of every page, with pages of two items. */

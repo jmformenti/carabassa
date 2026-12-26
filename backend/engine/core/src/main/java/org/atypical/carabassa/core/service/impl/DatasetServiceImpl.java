@@ -2,6 +2,8 @@ package org.atypical.carabassa.core.service.impl;
 
 import org.apache.commons.lang3.StringUtils;
 import org.atypical.carabassa.core.component.indexer.DatasetIndexer;
+import org.atypical.carabassa.core.component.item.ItemMetadataReader;
+import org.atypical.carabassa.core.component.item.TagAliasResolver;
 import org.atypical.carabassa.core.component.storage.DatasetStorage;
 import org.atypical.carabassa.core.component.util.LocalizedMessage;
 import org.atypical.carabassa.core.exception.EntityExistsException;
@@ -15,6 +17,7 @@ import org.atypical.carabassa.core.model.StoredItemThumbnail;
 import org.atypical.carabassa.core.model.Tag;
 import org.atypical.carabassa.core.model.enums.ItemType;
 import org.atypical.carabassa.core.model.impl.IndexedItemImpl;
+import org.atypical.carabassa.core.model.impl.SearchCriteriaImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
@@ -33,6 +36,7 @@ import java.util.List;
 public class DatasetServiceImpl implements org.atypical.carabassa.core.service.DatasetService {
 
     private static final String DATASET_NAME_NOT_VALID_MESSAGE_KEY = "core.dataset.name_not_valid";
+    private static final String ITEM_EXISTS_MESSAGE_KEY = "core.item.exists";
 
     private static final String REGEX_DATASET_NAME = "[a-zA-Z0-9_-]+";
 
@@ -43,13 +47,24 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
     private DatasetStorage datasetStorage;
 
     @Autowired
+    private ItemMetadataReader itemMetadataReader;
+
+    @Autowired
+    private TagAliasResolver tagAliasResolver;
+
+    @Autowired
     private LocalizedMessage localizedMessage;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public IndexedItem addItem(Dataset dataset, ItemType type, String originalFilename, Resource inputItem)
             throws IOException, EntityExistsException {
-        IndexedItem item = datasetIndexer.addItem(dataset, type, originalFilename, inputItem);
+        IndexedItem newItem = itemMetadataReader.read(type, originalFilename, inputItem);
+        // a photo can only be in one dataset
+        if (datasetIndexer.existsItem(newItem.getHash())) {
+            throw new EntityExistsException(localizedMessage.getText(ITEM_EXISTS_MESSAGE_KEY, newItem.getHash()));
+        }
+        IndexedItem item = datasetIndexer.addItem(dataset, newItem);
         datasetStorage.addItem(item, inputItem);
         return item;
     }
@@ -87,7 +102,7 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
     @Transactional(rollbackFor = Exception.class)
     public void deleteItem(Dataset dataset, Long itemId) throws EntityNotFoundException, IOException {
         IndexedItem item = datasetIndexer.findItemById(dataset, itemId);
-        datasetIndexer.deleteItem(item);
+        datasetIndexer.deleteItem(dataset, item);
         datasetStorage.deleteItem(item);
     }
 
@@ -114,22 +129,22 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
 
     @Override
     public Page<IndexedItem> findItems(Dataset dataset, Pageable pageable) {
-        return datasetIndexer.findItems(dataset, pageable);
+        return datasetIndexer.findItems(dataset, new SearchCriteriaImpl(), pageable);
     }
 
     @Override
     public Page<IndexedItem> findItems(Dataset dataset, SearchCriteria searchCriteria, Pageable pageable) {
-        return datasetIndexer.findItems(dataset, searchCriteria, pageable);
+        return datasetIndexer.findItems(dataset, tagAliasResolver.resolve(searchCriteria), pageable);
     }
 
     @Override
     public Page<ItemTagInfo> findItemTagsByName(Dataset dataset, String tagName, Pageable pageable) throws EntityNotFoundException {
-        return datasetIndexer.findItemTagsByName(dataset, tagName, pageable);
+        return datasetIndexer.findItemTagsByName(dataset, tagAliasResolver.resolve(tagName), pageable);
     }
 
     @Override
     public Page<String> findDistinctValuesByTagName(Dataset dataset, String tagName, Pageable pageable) throws EntityNotFoundException {
-        return datasetIndexer.findDistinctTagValuesByName(dataset, tagName, pageable);
+        return datasetIndexer.findDistinctTagValuesByName(dataset, tagAliasResolver.resolve(tagName), pageable);
     }
 
     @Override
@@ -145,11 +160,6 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
     @Override
     public IndexedItem findItemByHash(Dataset dataset, String hash) throws EntityNotFoundException {
         return datasetIndexer.findItemByHash(dataset, hash);
-    }
-
-    @Override
-    public Tag findItemTagById(Dataset dataset, Long itemId, Long tagId) throws EntityNotFoundException {
-        return datasetIndexer.findItemTagById(dataset, itemId, tagId);
     }
 
     @Override
@@ -169,7 +179,8 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
             throws EntityExistsException, EntityNotFoundException, IOException {
         IndexedItem item = new IndexedItemImpl(datasetIndexer.findItemById(dataset, itemId));
         StoredItem storedItem = datasetStorage.getItem(item);
-        IndexedItem updatedItem = datasetIndexer.reindex(dataset, itemId, storedItem.getResource());
+        IndexedItem metadata = itemMetadataReader.read(item.getType(), item.getFilename(), storedItem.getResource());
+        IndexedItem updatedItem = datasetIndexer.updateItemMetadata(dataset, itemId, metadata);
         datasetStorage.reindex(updatedItem, item);
     }
 
