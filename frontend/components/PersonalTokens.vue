@@ -52,7 +52,7 @@
       :persistent="creating || created"
     >
       <v-card class="rounded-lg">
-        <v-card-title class="text-title-large">New Token</v-card-title>
+        <v-card-title class="text-title-large">New token</v-card-title>
         <v-form
           v-if="!created"
           v-model="valid"
@@ -159,7 +159,7 @@ const revoking = ref(false)
 
 const nameRules = [
   v => !!v?.trim() || 'Name is required',
-  v => v.length <= 100 || 'Name must be at most 100 characters'
+  v => v.trim().length <= 100 || 'Name must be at most 100 characters'
 ]
 
 const loadTokens = async () => {

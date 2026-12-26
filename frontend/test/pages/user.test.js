@@ -236,7 +236,7 @@ describe('Profile page', () => {
 
     const openNewDialog = async () => {
       await pageButton('New token').trigger('click')
-      await vi.waitFor(() => expect(activeDialog()?.textContent).toContain('New Token'))
+      await vi.waitFor(() => expect(activeDialog()?.textContent).toContain('New token'))
     }
 
     const createToken = async (name) => {
@@ -321,6 +321,15 @@ describe('Profile page', () => {
       dialogButton('Create').click()
       await flushPromises()
       expect(createMyToken).not.toHaveBeenCalled()
+    })
+
+    it('does not count the spaces around the name', async () => {
+      const createMyToken = vi.spyOn(carabassa, 'createMyToken').mockResolvedValue({ ...AGENT, token: SECRET })
+      await mountPage()
+
+      await createToken(` ${'a'.repeat(100)} `)
+
+      await vi.waitFor(() => expect(createMyToken).toHaveBeenCalledWith('a'.repeat(100)))
     })
 
     it('shows the reason and keeps the name when it cannot be created', async () => {
