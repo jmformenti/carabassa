@@ -78,7 +78,7 @@ In `backend/server/boot/src/test/java/org/atypical/carabassa/web/ArchitectureTes
 ### Frontend
 In `frontend/eslint.config.mjs`:
 
-- Only `service/carabassa.service.js` calls the API, except the login, which is in `stores/auth.ts`. Only that store uses `localStorage`.
+- Only `service/carabassa.service.js` calls the API, except the login, which is in `stores/auth.ts`. Only that store and the tests use `localStorage`.
 - No file has more than 500 lines, without the empty ones. The tests can.
 - No `console.log`, and no properties, events or refs that nothing uses.
 

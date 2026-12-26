@@ -1,19 +1,29 @@
 import withNuxt from './.nuxt/eslint.config.mjs'
 
-const serverCalls = ['fetch', '$fetch', 'useFetch']
-  .map(name => ({ name, message: 'The API is called in service/carabassa.service.js.' }))
+const callsApi = 'The API is called in service/carabassa.service.js.'
+const savesSession = 'The session is saved in stores/auth.ts.'
+const calls = ['fetch', '$fetch', 'useFetch', 'useLazyFetch']
 const storage = ['localStorage', 'sessionStorage']
-  .map(name => ({ name, message: 'The session is saved in stores/auth.ts.' }))
+
+const noGlobals = (...names) => ['error', {
+  globals: names.map(name => ({ name, message: calls.includes(name) ? callsApi : savesSession })),
+  checkGlobalObject: true
+}]
 
 // AGENTS.md says these rules in words
 export default withNuxt(
   {
     files: ['**/*.{vue,js,ts}'],
-    ignores: ['test/**'],
     rules: {
       'max-lines': ['error', { max: 500, skipBlankLines: true }],
       'no-console': ['error', { allow: ['warn', 'error'] }],
-      'no-restricted-globals': ['error', { globals: [...serverCalls, ...storage], checkGlobalObject: true }],
+      'no-restricted-globals': noGlobals(...calls, ...storage),
+      'no-restricted-imports': ['error', {
+        paths: [
+          { name: 'ofetch', message: callsApi },
+          ...['#app', '#imports', 'nuxt/app'].map(name => ({ name, importNames: calls, message: callsApi }))
+        ]
+      }],
       'vue/no-unused-emit-declarations': 'error',
       'vue/no-unused-properties': 'error',
       'vue/no-unused-refs': 'error'
@@ -22,14 +32,23 @@ export default withNuxt(
   {
     files: ['service/carabassa.service.js'],
     rules: {
-      'no-restricted-globals': ['error', { globals: storage, checkGlobalObject: true }]
+      'no-restricted-globals': noGlobals(...storage),
+      'no-restricted-imports': 'off'
     }
   },
   {
     // It also logs in, as that is how a session begins
     files: ['stores/auth.ts'],
     rules: {
-      'no-restricted-globals': 'off'
+      'no-restricted-globals': noGlobals(...calls.filter(name => name !== '$fetch'))
+    }
+  },
+  {
+    // They look at the saved session, and a page can need many
+    files: ['test/**'],
+    rules: {
+      'max-lines': 'off',
+      'no-restricted-globals': noGlobals(...calls)
     }
   }
 )
