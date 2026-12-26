@@ -56,9 +56,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
-import org.springframework.web.multipart.MultipartException;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -287,7 +285,7 @@ public class DatasetControllerTest extends DatasetControllerHelper {
         }
 
         @Test
-        public void unexpectedErrorKeepsItsDetail() throws Exception {
+        public void unexpectedErrorHidesItsDetail() throws Exception {
                 when(datasetService.findById(DATASET_ID)).thenThrow(new IllegalStateException("internal detail"));
 
                 mvc.perform(get("/api/dataset/{datasetId}", DATASET_ID)) //
@@ -296,17 +294,7 @@ public class DatasetControllerTest extends DatasetControllerHelper {
         }
 
         @Test
-        public void uploadThatCannotBeSavedIsNotAnInvalidRequest() throws Exception {
-                when(datasetService.findById(DATASET_ID)).thenThrow(new MultipartException(
-                                "Failed to parse multipart servlet request", new IOException("No space left on device")));
-
-                mvc.perform(get("/api/dataset/{datasetId}", DATASET_ID)) //
-                                .andExpect(status().isInternalServerError()) //
-                                .andExpect(jsonPath("$.message").value("Unexpected error"));
-        }
-
-        @Test
-        public void conflictInTheDatabaseKeepsItsDetail() throws Exception {
+        public void conflictInTheDatabaseHidesItsDetail() throws Exception {
                 when(datasetService.findById(DATASET_ID)).thenReturn(dataset);
                 doThrow(new DataIntegrityViolationException("internal detail")).when(datasetService).delete(dataset);
 

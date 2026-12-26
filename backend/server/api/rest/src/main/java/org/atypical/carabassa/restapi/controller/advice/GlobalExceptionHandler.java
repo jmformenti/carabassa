@@ -27,6 +27,7 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.util.DisconnectedClientHelper;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.InvalidFormatException;
@@ -71,8 +72,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(MultipartException.class)
     public ResponseEntity<Object> handleInvalidUpload(MultipartException ex, WebRequest request) {
         Throwable cause = NestedExceptionUtils.getMostSpecificCause(ex);
-        // the server can also fail to save what arrives, for example when its disk is full
-        boolean ours = cause.getClass().getPackageName().startsWith("java.");
+        // Tomcat has its own exceptions for what it does not understand. An exception of Java is a client that goes away,
+        // or a file that the server cannot save, for example because its disk is full.
+        boolean ours = cause.getClass().getPackageName().startsWith("java.")
+                && !DisconnectedClientHelper.isClientDisconnectedException(ex);
         return ours ? handleUnexpected(ex, request) : answer(ex, HttpStatus.BAD_REQUEST, cause.getMessage(), request);
     }
 

@@ -152,7 +152,7 @@ class DatasetTagger:
                     alias=meta.get("alias"),
                     internal=meta.get("internal"),
                     sortable=meta.get("sortable"),
-                    tag_type=meta.get("type"),
+                    tag_type=meta.get("type", "STRING"),
                 )
                 logger.info("Created tag info for '%s'.", tag_name)
             except ApiException as exc:
