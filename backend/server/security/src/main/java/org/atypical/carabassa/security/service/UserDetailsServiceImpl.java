@@ -17,6 +17,9 @@ import java.util.List;
 @ConditionalOnProperty(name = "carabassa.auth.enabled", havingValue = "true")
 public class UserDetailsServiceImpl implements UserDetailsService {
 
+    /** The authority of who has logged in. The one who comes with a personal token does not have it. */
+    public static final String SESSION = "SESSION";
+
     @Autowired
     private UserRepository userRepository;
 
@@ -30,7 +33,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                 user.getPasswordHash(),
                 user.isEnabled(),
                 true, true, true,
-                List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()))
+                List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()), new SimpleGrantedAuthority(SESSION))
         );
     }
 

@@ -28,7 +28,7 @@ public class CarabassaCommand implements Callable<Integer> {
     @Spec
     private CommandSpec spec;
 
-    @Option(names = {"--token"}, scope = ScopeType.INHERIT, description = "JWT token for authentication (or set CARABASSA_TOKEN env var)")
+    @Option(names = {"--token"}, scope = ScopeType.INHERIT, description = "session token or personal token (or set CARABASSA_TOKEN env var)")
     private void setToken(String token) {
         datasetApiService.setToken(token);
     }
