@@ -4,15 +4,13 @@ export const useDatasetStore = defineStore('dataset', {
   state: () => ({
     dataset: null,
     datasetsLoaded: false,
+    // The last list, to show it again when the user comes back to it
     listState: {
       datasetName: null,
       items: [],
-      currentPage: 0,
       totalItems: 0,
-      totalPages: 0,
       searchString: '',
-      sortField: 'archiveTime',
-      sortDirection: 'desc',
+      sort: null,
       scrollPosition: 0,
       searched: false
     }
@@ -21,19 +19,10 @@ export const useDatasetStore = defineStore('dataset', {
     setListState(state) {
       this.listState = { ...this.listState, ...state };
     },
-    resetListState() {
-      this.listState = {
-        datasetName: null,
-        items: [],
-        currentPage: 0,
-        totalItems: 0,
-        totalPages: 0,
-        searchString: '',
-        sortField: 'archiveTime',
-        sortDirection: 'desc',
-        scrollPosition: 0,
-        searched: false
-      };
+    removeListItem(id) {
+      const items = this.listState.items.filter(item => item.id !== id)
+      const totalItems = this.listState.totalItems - (this.listState.items.length - items.length)
+      this.setListState({ items, totalItems })
     }
   }
 });

@@ -161,6 +161,22 @@ describe('ImportDialog', () => {
     expect(chips()).toEqual(['2 uploaded', '1 errors'])
   })
 
+  it('shows the error of a file that cannot be read and keeps uploading the others', async () => {
+    vi.spyOn(carabassa, 'itemExists').mockResolvedValue(false)
+    const addItem = vi.spyOn(carabassa, 'addItem').mockResolvedValue({})
+    const unreadable = image('b.jpg')
+    unreadable.arrayBuffer = () => Promise.reject(new DOMException('The file could not be read', 'NotReadableError'))
+    await mountDialog()
+    await chooseFiles([image('a.jpg'), unreadable, image('c.jpg')])
+
+    await uploadAndConfirm()
+
+    expect(resultFor('b.jpg').textContent).toContain('The file could not be read')
+    expect(uploadedNames(addItem)).toEqual(['a.jpg', 'c.jpg'])
+    expect(chips()).toEqual(['2 uploaded', '1 errors'])
+    expect(await pendingNames()).toEqual([])
+  })
+
   it('summarises the upload, emits imported once and leaves the queue empty', async () => {
     vi.spyOn(carabassa, 'itemExists').mockImplementation(async hash => hash === '900150983cd24fb0d6963f7d28e17f72')
     vi.spyOn(carabassa, 'addItem').mockImplementation(async (file) => {

@@ -422,9 +422,9 @@ const processFiles = async (files) => {
 
   for (const file of files) {
     const queueId = getFileId(file)
-    const hash = SparkMD5.ArrayBuffer.hash(await file.arrayBuffer())
 
     try {
+      const hash = SparkMD5.ArrayBuffer.hash(await file.arrayBuffer())
       const exists = await $carabassa.itemExists(hash)
       if (exists) {
         results.value.push({

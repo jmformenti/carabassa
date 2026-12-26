@@ -9,13 +9,22 @@ export class CarabassaService {
     this.authStore = authStore
     this.tagInfosCache = null
     this.tagInfosCachePromise = null
-    this.fetch = $fetch.create({
+    const fetch = $fetch.create({
       onResponseError: ({ response }) => {
         if (response && response.status === 401) {
           this._handleUnauthorized()
         }
       }
     })
+    this.fetch = async (url, options) => {
+      try {
+        return await fetch(url, options)
+      } catch (err) {
+        // The pages show the reason that the server gives or, without one, the code
+        if (err.status) err.message = err.data?.message || `Error ${err.status} ${err.statusText}`.trim()
+        throw err
+      }
+    }
   }
 
   _handleUnauthorized() {
@@ -40,17 +49,21 @@ export class CarabassaService {
     })
   }
 
+  async _fetchAllPages(path, listName) {
+    const elements = []
+    for (let page = 0, totalPages = 1; page < totalPages; page++) {
+      const data = await this.fetch(
+        `${this.apiBaseURL}${path}`,
+        { headers: this._headers(), query: { page, size: 100 } }
+      )
+      elements.push(...(data.content ?? data._embedded?.[listName] ?? []))
+      totalPages = data.page?.totalPages ?? 1
+    }
+    return elements
+  }
+
   getDatasets() {
-    return this.fetch(
-      `${this.apiBaseURL}/api/dataset`,
-      { headers: this._headers() }
-    ).then((data) => {
-      let datasets = []
-      if (data._embedded) {
-        datasets = data._embedded.datasetEntityRepresentationList
-      }
-      return Promise.resolve(datasets)
-    })
+    return this._fetchAllPages('/api/dataset', 'datasetEntityRepresentationList')
   }
 
   askItems(question) {
@@ -152,13 +165,7 @@ export class CarabassaService {
       )
       return true
     } catch (err) {
-      if (err?.response?.status === 404) return false
-      if (err?.data?.message) {
-        throw new Error(err.data.message, { cause: err })
-      }
-      if (err?.response?.status) {
-        throw new Error(`Error ${err.response.status}`, { cause: err })
-      }
+      if (err.response?.status === 404) return false
       throw err
     }
   }
@@ -190,38 +197,18 @@ export class CarabassaService {
     return url
   }
 
-  async deleteItem(item) {
-    try {
-      await this.fetch(
-        `${this.apiBaseURL}/api/dataset/${item.datasetId}/item/${item.id}`,
-        { method: 'DELETE', headers: this._headers() }
-      )
-    } catch (err) {
-      if (err?.data?.message) {
-        throw new Error(err.data.message, { cause: err })
-      }
-      if (err?.response?.status) {
-        throw new Error(`Delete failed: ${err.response.status}`, { cause: err })
-      }
-      throw err
-    }
+  deleteItem(item) {
+    return this.fetch(
+      `${this.apiBaseURL}/api/dataset/${item.datasetId}/item/${item.id}`,
+      { method: 'DELETE', headers: this._headers() }
+    )
   }
 
-  async deleteItemTag(item, tagId) {
-    try {
-      await this.fetch(
-        `${this.apiBaseURL}/api/dataset/${item.datasetId}/item/${item.id}/tag/${tagId}`,
-        { method: 'DELETE', headers: this._headers() }
-      )
-    } catch (err) {
-      if (err?.data?.message) {
-        throw new Error(err.data.message, { cause: err })
-      }
-      if (err?.response?.status) {
-        throw new Error(`Delete tag failed: ${err.response.status}`, { cause: err })
-      }
-      throw err
-    }
+  deleteItemTag(item, tagId) {
+    return this.fetch(
+      `${this.apiBaseURL}/api/dataset/${item.datasetId}/item/${item.id}/tag/${tagId}`,
+      { method: 'DELETE', headers: this._headers() }
+    )
   }
 
   async addItem(file) {
@@ -233,45 +220,19 @@ export class CarabassaService {
         { method: 'POST', headers: this._headers(), body: formData }
       )
     } catch (err) {
-      if (err?.response?.status === 409) {
+      if (err.response?.status === 409) {
         const duplicate = new Error('Duplicate')
         duplicate.isDuplicate = true
         throw duplicate
-      }
-      if (err?.data?.message) {
-        throw new Error(err.data.message, { cause: err })
-      }
-      if (err?.response?.status) {
-        throw new Error(`Error ${err.response.status}`, { cause: err })
       }
       throw err
     }
   }
 
   async getItemTagValues(tagName) {
-    let currentPage = 0;
-    let totalPages = 1;
-    let allValues = [];
-    const size = 100;
-
-    while (currentPage < totalPages) {
-      const data = await this.fetch(
-        `${this.apiBaseURL}/api/dataset/${this.datasetStore.dataset.id}/item/tag/${tagName}/values`,
-        {
-          headers: this._headers(),
-          query: {
-            page: currentPage,
-            size: size
-          }
-        }
-      );
-      const values = data.content || (data._embedded && data._embedded.stringList) || [];
-      allValues = allValues.concat(values);
-      totalPages = data.page ? data.page.totalPages : 1;
-      currentPage++;
-    }
-    allValues.sort((a, b) => String(a || '').localeCompare(String(b || ''), undefined, { sensitivity: 'base' }));
-    return allValues;
+    const path = `/api/dataset/${this.datasetStore.dataset.id}/item/tag/${tagName}/values`
+    const values = await this._fetchAllPages(path, 'stringList')
+    return values.sort((a, b) => String(a || '').localeCompare(String(b || ''), undefined, { sensitivity: 'base' }))
   }
 
   changeMyDefaultDataset(defaultDataset) {
