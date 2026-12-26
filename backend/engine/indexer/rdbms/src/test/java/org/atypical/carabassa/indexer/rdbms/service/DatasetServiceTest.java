@@ -32,10 +32,6 @@ import org.atypical.carabassa.core.search.SearchCriteriaParser;
 import org.atypical.carabassa.core.service.DatasetService;
 import org.atypical.carabassa.core.service.TagInfoService;
 import org.atypical.carabassa.indexer.rdbms.configuration.IndexerRdbmsConfiguration;
-import org.atypical.carabassa.indexer.rdbms.entity.BoundingBoxEntity;
-import org.atypical.carabassa.indexer.rdbms.entity.TagEntity;
-import org.atypical.carabassa.indexer.rdbms.entity.TagInfoEntity;
-import org.atypical.carabassa.indexer.rdbms.repository.TagInfoRepository;
 import org.atypical.carabassa.indexer.rdbms.test.configuration.TestConfiguration;
 import org.atypical.carabassa.indexer.rdbms.test.helper.TestHelper;
 import org.atypical.carabassa.storage.fs.component.DatasetFSStorage;
@@ -81,9 +77,6 @@ public class DatasetServiceTest {
 
     @Autowired
     private TestEntityManager entityManager;
-
-    @Autowired
-    private TagInfoRepository tagInfoRepository;
 
     @Value("${carabassa.repodir}")
     private String repoDir;
@@ -337,7 +330,7 @@ public class DatasetServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> datasetService.addItemTag(finalDataset, indexedItem.getId(), null));
 
-        Tag tag = new TagEntity(new TagImpl(null, TAG_VALUE));
+        Tag tag = new TagImpl(null, TAG_VALUE);
 
         assertThrows(IllegalArgumentException.class,
                 () -> datasetService.addItemTag(finalDataset, indexedItem.getId(), tag));
@@ -368,7 +361,7 @@ public class DatasetServiceTest {
         assertEquals(1, dataset.getItems().size());
         IndexedItem indexedItem = dataset.getItems().iterator().next();
 
-        Tag tag = new TagEntity(new TagImpl(TAG_NAME, TAG_VALUE));
+        Tag tag = new TagImpl(TAG_NAME, TAG_VALUE);
         Long tagId = datasetService.addItemTag(dataset, indexedItem.getId(), tag);
         assertNotNull(tagId);
 
@@ -405,7 +398,7 @@ public class DatasetServiceTest {
         assertEquals(1, dataset.getItems().size());
         IndexedItem indexedItem = dataset.getItems().iterator().next();
 
-        Tag tag = new TagEntity(new TagImpl(TAG_NAME, TAG_VALUE));
+        Tag tag = new TagImpl(TAG_NAME, TAG_VALUE);
         Long firstTagId = datasetService.addItemTag(dataset, indexedItem.getId(), tag);
         assertNotNull(firstTagId);
 
@@ -841,16 +834,17 @@ public class DatasetServiceTest {
         IndexedItem item2 = datasetService.addItem(dataset, ItemType.IMAGE, FILENAME2,
                 TestHelper.getImageResource(FILENAME2));
 
-        datasetService.addItemTag(dataset, item1.getId(), new TagEntity(new TagImpl("Race", "sprint")));
-        datasetService.addItemTag(dataset, item1.getId(), new TagEntity(new TagImpl("km", 10.567d)));
-        datasetService.addItemTag(dataset, item1.getId(), new TagEntity(new TagImpl("alt", 1234.5d)));
-        datasetService.addItemTag(dataset, item1.getId(), new TagEntity(new TagImpl("half", 10.5d)));
-        datasetService.addItemTag(dataset, item1.getId(), new TagEntity(new TagImpl("n", 1234L)));
+        datasetService.addItemTag(dataset, item1.getId(), new TagImpl("Race", "sprint"));
+        datasetService.addItemTag(dataset, item1.getId(), new TagImpl("km", 10.567d));
+        datasetService.addItemTag(dataset, item1.getId(), new TagImpl("alt", 1234.5d));
+        datasetService.addItemTag(dataset, item1.getId(), new TagImpl("half", 10.5d));
+        datasetService.addItemTag(dataset, item1.getId(), new TagImpl("n", 1234L));
 
-        TagInfoEntity tagInfo = new TagInfoEntity();
+        TagInfo tagInfo = new TagInfoImpl();
         tagInfo.setTagName("Race");
         tagInfo.setAlias("Race Name");
-        tagInfoRepository.save(tagInfo);
+        tagInfo.setType(ValueType.STRING);
+        tagInfoService.create(tagInfo);
 
         // required to save item in db
         entityManager.flush();
@@ -1065,9 +1059,9 @@ public class DatasetServiceTest {
         IndexedItem item1 = datasetService.addItem(dataset, ItemType.IMAGE, FILENAME1, TestHelper.getImageResource(FILENAME1));
         IndexedItem item2 = datasetService.addItem(dataset, ItemType.IMAGE, FILENAME2, TestHelper.getImageResource(FILENAME2));
 
-        datasetService.addItemTag(dataset, item1.getId(), new TagEntity(new TagImpl("duplicated", "true")));
-        datasetService.addItemTag(dataset, item1.getId(), new TagEntity(new TagImpl("duplicated.group", "group1")));
-        datasetService.addItemTag(dataset, item2.getId(), new TagEntity(new TagImpl("duplicated", "false")));
+        datasetService.addItemTag(dataset, item1.getId(), new TagImpl("duplicated", "true"));
+        datasetService.addItemTag(dataset, item1.getId(), new TagImpl("duplicated.group", "group1"));
+        datasetService.addItemTag(dataset, item2.getId(), new TagImpl("duplicated", "false"));
 
         // required to save item in db
         entityManager.flush();
@@ -1125,7 +1119,7 @@ public class DatasetServiceTest {
 
         dataset = datasetService.findByName(DATASET_TEST_NAME);
         assertNotNull(datasetService.addItemTag(dataset, indexedItem.getId(),
-                new TagEntity(new TagImpl(TAG_NAME, TAG_VALUE))));
+                new TagImpl(TAG_NAME, TAG_VALUE)));
 
         assertEquals(1, dataset.getItems().size());
         indexedItem = dataset.getItems().iterator().next();
@@ -1148,14 +1142,8 @@ public class DatasetServiceTest {
         // GIVEN
         Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
         Long itemId = addItems(dataset, 1).get(0);
-        BoundingBoxEntity boundingBox = new BoundingBoxEntity();
-        boundingBox.setMinX(1);
-        boundingBox.setMinY(2);
-        boundingBox.setWidth(30);
-        boundingBox.setHeight(40);
-        TagEntity person = new TagEntity(new TagImpl("person", "Anna"));
-        person.setBoundingBox(boundingBox);
-        datasetService.addItemTag(dataset, itemId, person);
+        datasetService.addItemTag(dataset, itemId,
+                new TagImpl("person", "Anna", null, new BoundingBoxImpl(1, 2, 30, 40)));
         addTag(dataset, itemId, "km", 10.5d);
         addTag(dataset, itemId, Tag.FAVORITE_NAME, "user");
         List<String> ownTags = describeTags(itemId, false);
@@ -1289,7 +1277,7 @@ public class DatasetServiceTest {
     }
 
     private void addTag(Dataset dataset, Long itemId, String name, Object value) throws EntityNotFoundException {
-        datasetService.addItemTag(dataset, itemId, new TagEntity(new TagImpl(name, value)));
+        datasetService.addItemTag(dataset, itemId, new TagImpl(name, value));
     }
 
     private Tag findTag(Dataset dataset, Long itemId, Long tagId) throws EntityNotFoundException {

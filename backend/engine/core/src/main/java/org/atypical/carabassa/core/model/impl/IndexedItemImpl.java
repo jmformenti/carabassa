@@ -39,6 +39,7 @@ public class IndexedItemImpl implements IndexedItem {
         this.creation = item.getCreation();
         this.modification = item.getModification();
         this.archiveTime = item.getArchiveTime();
+        this.size = item.getSize();
         this.tags = item.getTags().stream().collect(Collectors.toSet());
         this.dataset = item.getDataset();
     }

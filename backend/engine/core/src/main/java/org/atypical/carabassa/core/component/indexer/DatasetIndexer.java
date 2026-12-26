@@ -46,6 +46,9 @@ public interface DatasetIndexer {
 
     Page<IndexedItem> findItems(Dataset dataset, SearchCriteria searchCriteria, Pageable pageable);
 
+    /** Searches in every dataset. */
+    Page<IndexedItem> findItems(SearchCriteria searchCriteria, Pageable pageable);
+
     Page<ItemTagInfo> findItemTagsByName(Dataset dataset, String tagName, Pageable pageable);
 
     Page<String> findDistinctTagValuesByName(Dataset dataset, String tagName, Pageable pageable);

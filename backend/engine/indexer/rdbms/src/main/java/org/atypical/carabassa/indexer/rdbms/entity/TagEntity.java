@@ -1,7 +1,5 @@
 package org.atypical.carabassa.indexer.rdbms.entity;
 
-import org.apache.commons.lang3.BooleanUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.atypical.carabassa.core.model.BoundingBox;
 import org.atypical.carabassa.core.model.Tag;
@@ -19,18 +17,7 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.Arrays;
-import java.util.Date;
-import java.util.Locale;
-import java.util.function.Function;
 
 import jakarta.persistence.CascadeType;
 
@@ -44,13 +31,6 @@ import jakarta.persistence.CascadeType;
 @SequenceGenerator(name = "tag_id_gen", sequenceName = "tag_sequence", allocationSize = 1)
 public class TagEntity implements Tag {
 
-    private static final int MAX_TEXT_LENGTH = 255;
-
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ISO_LOCAL_DATE.withZone(ZoneOffset.UTC);
-
-    private static final String DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
-    private static final String TIMESTAMP_PATTERN = "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*$";
-
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO, generator = "tag_id_gen")
     private Long id;
@@ -63,7 +43,7 @@ public class TagEntity implements Tag {
     @Convert(converter = ValueTypeConverter.class)
     private ValueType valueType;
 
-    @Column(length = MAX_TEXT_LENGTH)
+    @Column(length = ValueType.MAX_TEXT_LENGTH)
     private String textValue;
     private Instant dateValue;
     private Long longValue;
@@ -84,10 +64,14 @@ public class TagEntity implements Tag {
         super();
         this.id = tag.getId();
         this.name = tag.getName();
-        if (tag.getValueType() == null) {
-            this.setValue(tag.getValue());
-        } else {
-            this.setValue(tag.getValue(), tag.getValueType());
+        this.valueType = tag.getValueType();
+        this.textValue = tag.getTextValue();
+        switch (this.valueType) {
+            case LONG -> this.longValue = tag.getValue(Long.class);
+            case DOUBLE -> this.doubleValue = tag.getValue(Double.class);
+            case BOOLEAN -> this.booleanValue = tag.getValue(Boolean.class);
+            case DATE -> this.dateValue = tag.getValue(Instant.class);
+            default -> { /* the text is already its value */ }
         }
         this.boundingBox = tag.getBoundingBox() == null ? null : new BoundingBoxEntity(tag.getBoundingBox());
     }
@@ -127,10 +111,7 @@ public class TagEntity implements Tag {
         return valueType;
     }
 
-    public void setValueType(ValueType valueType) {
-        this.valueType = valueType;
-    }
-
+    @Override
     public String getTextValue() {
         return textValue;
     }
@@ -187,152 +168,6 @@ public class TagEntity implements Tag {
     @Override
     public <T> T getValue(Class<T> clazz) {
         return (T) getValue();
-    }
-
-    @Override
-    public void setValue(Object value) {
-        if (value instanceof String) {
-            String stringValue = (String) value;
-            Instant parsedDate = parseDate(stringValue);
-            if (parsedDate != null) {
-                this.valueType = ValueType.DATE;
-                this.dateValue = parsedDate;
-                this.textValue = stringValue.matches(DATE_PATTERN) ? stringValue
-                        : DATE_FORMAT.format(this.dateValue);
-                return;
-            }
-            this.valueType = ValueType.STRING;
-            this.textValue = StringUtils.left(stringValue, MAX_TEXT_LENGTH);
-        } else if (value instanceof byte[]) {
-            this.valueType = ValueType.STRING;
-            this.textValue = StringUtils.left(Arrays.toString((byte[]) value), MAX_TEXT_LENGTH);
-        } else if (value instanceof Long) {
-            this.valueType = ValueType.LONG;
-            this.longValue = (Long) value;
-            this.textValue = String.valueOf(this.longValue);
-        } else if (value instanceof Integer) {
-            this.valueType = ValueType.LONG;
-            this.longValue = ((Integer) value).longValue();
-            this.textValue = String.valueOf(this.longValue);
-        } else if (value instanceof Double) {
-            this.valueType = ValueType.DOUBLE;
-            this.doubleValue = (Double) value;
-            this.textValue = formatDecimal(this.doubleValue);
-        } else if (value instanceof Float) {
-            this.valueType = ValueType.DOUBLE;
-            this.doubleValue = ((Float) value).doubleValue();
-            this.textValue = formatDecimal(this.doubleValue);
-        } else if (value instanceof Boolean) {
-            this.valueType = ValueType.BOOLEAN;
-            this.booleanValue = (Boolean) value;
-            this.textValue = BooleanUtils.toStringTrueFalse(this.booleanValue);
-        } else if (value instanceof Instant) {
-            this.valueType = ValueType.DATE;
-            this.dateValue = (Instant) value;
-            this.textValue = DATE_FORMAT.format(this.dateValue);
-        } else if (value instanceof ZonedDateTime) {
-            this.valueType = ValueType.DATE;
-            this.dateValue = ((ZonedDateTime) value).toInstant();
-            this.textValue = DATE_FORMAT.format(this.dateValue);
-        } else if (value instanceof LocalDate) {
-            this.valueType = ValueType.DATE;
-            this.dateValue = ((LocalDate) value).atStartOfDay(ZoneId.of("UTC")).toInstant();
-            this.textValue = DATE_FORMAT.format(this.dateValue);
-        } else if (value instanceof Date) {
-            this.valueType = ValueType.DATE;
-            this.dateValue = ((Date) value).toInstant().atZone(ZoneId.of("UTC")).toInstant();
-            this.textValue = DATE_FORMAT.format(this.dateValue);
-        } else {
-            // if not supported type save as string
-            this.valueType = ValueType.STRING;
-            this.textValue = StringUtils.left(value.toString(), MAX_TEXT_LENGTH);
-        }
-    }
-
-    public void setValue(Object value, ValueType type) {
-        if (type == null) {
-            throw new IllegalArgumentException("Type cannot be null for explicit type assignment.");
-        }
-
-        this.valueType = type;
-        String stringValue = value != null ? String.valueOf(value) : null;
-        switch (type) {
-            case STRING:
-                this.textValue = StringUtils.left(stringValue, MAX_TEXT_LENGTH);
-                break;
-            case LONG:
-                if (value instanceof Number) {
-                    this.longValue = ((Number) value).longValue();
-                } else {
-                    this.longValue = parseNumber(stringValue, Long::valueOf);
-                }
-                this.textValue = String.valueOf(this.longValue);
-                break;
-            case DOUBLE:
-                if (value instanceof Number) {
-                    this.doubleValue = ((Number) value).doubleValue();
-                } else {
-                    this.doubleValue = parseNumber(stringValue, Double::valueOf);
-                }
-                this.textValue = formatDecimal(this.doubleValue);
-                break;
-            case BOOLEAN:
-                if (value instanceof Boolean) {
-                    this.booleanValue = (Boolean) value;
-                } else {
-                    this.booleanValue = BooleanUtils.toBoolean(stringValue);
-                }
-                this.textValue = BooleanUtils.toStringTrueFalse(this.booleanValue);
-                break;
-            case DATE:
-                if (value instanceof Instant) {
-                    this.dateValue = (Instant) value;
-                } else if (value instanceof ZonedDateTime) {
-                    this.dateValue = ((ZonedDateTime) value).toInstant();
-                } else if (value instanceof LocalDate) {
-                    this.dateValue = ((LocalDate) value).atStartOfDay(ZoneId.of("UTC")).toInstant();
-                } else {
-                    this.dateValue = parseDate(stringValue);
-                    if (this.dateValue == null) {
-                        throw new IllegalArgumentException("Invalid date value: " + stringValue);
-                    }
-                }
-                this.textValue = DATE_FORMAT.format(this.dateValue);
-                break;
-            default:
-                this.valueType = ValueType.STRING;
-                this.textValue = StringUtils.left(stringValue, MAX_TEXT_LENGTH);
-        }
-    }
-
-    private static String formatDecimal(Double value) {
-        return new DecimalFormat("#,###.##", DecimalFormatSymbols.getInstance(Locale.ENGLISH)).format(value);
-    }
-
-    private static <T> T parseNumber(String stringValue, Function<String, T> parser) {
-        try {
-            return parser.apply(stringValue);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Invalid number value: " + stringValue);
-        }
-    }
-
-    private Instant parseDate(String stringValue) {
-        if (stringValue == null) {
-            return null;
-        }
-        if (stringValue.matches(DATE_PATTERN)) {
-            try {
-                return LocalDate.parse(stringValue).atStartOfDay(ZoneId.of("UTC")).toInstant();
-            } catch (Exception ignored) {
-            }
-        } else if (stringValue.matches(TIMESTAMP_PATTERN)) {
-            try {
-                return Instant.parse(stringValue);
-            } catch (Exception ignored) {
-            }
-        }
-        return null;
     }
 
     @Override

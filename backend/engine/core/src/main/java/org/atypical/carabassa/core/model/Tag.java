@@ -17,16 +17,15 @@ public interface Tag {
 
     void setName(String name);
 
-    /** The type asked for the value, or null to deduce it from the value. */
-    default ValueType getValueType() {
-        return null;
-    }
+    ValueType getValueType();
 
+    /** An object of the type of the value: String, Long, Double, Boolean or Instant. */
     Object getValue();
 
     <T> T getValue(Class<T> clazz);
 
-    void setValue(Object value);
+    /** The text of the value, to show it and to search by it. */
+    String getTextValue();
 
     BoundingBox getBoundingBox();
 
