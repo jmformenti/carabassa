@@ -89,13 +89,34 @@ public class McpServerIT {
     public void listOfTools() throws Exception {
         String answer = send("tools/list", "{}");
 
-        assertThat(JsonPath.<List<String>>read(answer, "$.result.tools[*].name"))
+        assertThat(namesOfTools(answer, true, false))
                 .containsExactlyInAnyOrder("list_datasets", "get_dataset", "get_dataset_by_name", "list_items",
                         "get_item", "get_item_thumbnail", "item_exists_by_hash", "list_items_by_tag", "list_tag_values",
                         "list_tag_infos", "get_tag_info");
-        assertThat(JsonPath.<List<Map<String, Object>>>read(answer, "$.result.tools[*].annotations"))
-                .allSatisfy(marks -> assertThat(marks).containsEntry("readOnlyHint", true)
-                        .containsEntry("destructiveHint", false).containsEntry("openWorldHint", false));
+        assertThat(namesOfTools(answer, false, false)).containsExactlyInAnyOrder("create_dataset", "update_dataset",
+                "reindex_item", "add_item_tag", "create_tag_info", "update_tag_info");
+        assertThat(namesOfTools(answer, false, true)).containsExactlyInAnyOrder("delete_dataset", "delete_item",
+                "delete_item_tag", "delete_tag_info");
+        assertThat(JsonPath.<List<Object>>read(answer, "$.result.tools[*]")).hasSize(21);
+        assertThat(JsonPath.<List<Boolean>>read(answer, "$.result.tools[*].annotations.openWorldHint"))
+                .hasSize(21).containsOnly(false);
+    }
+
+    @Test
+    public void nothingChangesWithoutAuthentication() throws Exception {
+        Long itemId = addPhoto(PHOTO_DATE);
+        Long tagId = addTag(itemId, new TagImpl("person", "Maria"));
+        Long tagInfoId = createTagInfo("person", null, null, ValueType.STRING);
+        String before = McpWriteToolsIT.everything(mvc, "");
+
+        for (String params : McpWriteToolsIT.callsOfWriteTools(send("tools/list", "{}"),
+                Map.of("datasetId", photosId, "itemId", itemId, "tagId", tagId, "tagInfoId", tagInfoId))) {
+            String answer = send("tools/call", params);
+            assertThat(JsonPath.<Boolean>read(answer, "$.result.isError")).as(params).isTrue();
+            assertThat(JsonPath.<String>read(answer, "$.result.content[0].text").lines()).as(params)
+                    .containsOnly("Write tools need authentication to be enabled.");
+        }
+        assertThat(McpWriteToolsIT.everything(mvc, "")).isEqualTo(before);
     }
 
     @Test
@@ -274,6 +295,11 @@ public class McpServerIT {
 
         assertThat(error("get_dataset_by_name", "{\"datasetName\":\"photos\"}")).containsOnly("Unexpected error");
         assertThat(output).contains("Unexpected error in the tool get_dataset_by_name", "the disk is full");
+    }
+
+    private List<String> namesOfTools(String answer, boolean readOnly, boolean destructive) {
+        return JsonPath.read(answer, "$.result.tools[?(@.annotations.readOnlyHint == %b && @.annotations.destructiveHint == %b)].name"
+                .formatted(readOnly, destructive));
     }
 
     private Long createDataset(String name, String description) throws Exception {
