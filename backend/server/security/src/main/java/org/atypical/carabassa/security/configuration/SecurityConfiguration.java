@@ -1,5 +1,6 @@
 package org.atypical.carabassa.security.configuration;
 
+import org.atypical.carabassa.core.model.Permission;
 import org.atypical.carabassa.security.filter.JwtAuthFilter;
 import org.atypical.carabassa.security.service.UserDetailsServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,12 +64,12 @@ public class SecurityConfiguration {
                 .requestMatchers("/h2/**").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers("/api/auth/**").hasAuthority(UserDetailsServiceImpl.SESSION)
-                // what a personal token can do: read, ask, and use the tools of the MCP server
+                // what a read-only token can do: read, ask, and use the tools of the MCP server
                 .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
                 .requestMatchers(HttpMethod.HEAD, "/api/**").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/dataset/*/ask").authenticated()
                 .requestMatchers("/mcp").authenticated()
-                .anyRequest().hasAuthority(UserDetailsServiceImpl.SESSION)
+                .anyRequest().hasAuthority(Permission.WRITE)
             )
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
             // Allow H2 console frames

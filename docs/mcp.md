@@ -7,10 +7,10 @@ The backend has an MCP (Model Context Protocol) server at `/mcp`. An AI agent, s
 The agent works as one of the users of Carabassa, with a personal token:
 
 1. Log in and open the Profile page.
-2. In "Personal tokens", create a "New token". Give it a name that says who will use it.
+2. In "Personal tokens", create a "New token". Give it a name that says who will use it, and choose when it expires. Leave its permission as "Read-only": the tools only read.
 3. Copy the token: Carabassa shows it only once.
 
-With a token the agent can read, and nothing else. It does not expire: to stop using it, revoke it in the same page.
+When the token expires, the server stops accepting it. To stop using it before, revoke it in the same page.
 
 ## Connect Claude Code
 

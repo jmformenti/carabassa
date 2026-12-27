@@ -28,7 +28,8 @@ public class CarabassaCommand implements Callable<Integer> {
     @Spec
     private CommandSpec spec;
 
-    @Option(names = {"--token"}, scope = ScopeType.INHERIT, description = "session token or personal token (or set CARABASSA_TOKEN env var)")
+    @Option(names = {"--token"}, scope = ScopeType.INHERIT, description = "session token or personal token (or set CARABASSA_TOKEN env var)."
+            + " To change data, a personal token needs write permission.")
     private void setToken(String token) {
         datasetApiService.setToken(token);
     }

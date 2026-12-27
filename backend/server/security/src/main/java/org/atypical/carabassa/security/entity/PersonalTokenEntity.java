@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.Instant;
 
@@ -39,13 +40,28 @@ public class PersonalTokenEntity {
     @Column(unique = true, nullable = false, length = 64)
     private String tokenHash;
 
+    /** If not, it only reads. The default is for the tokens that were in the database before this column. */
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean writable;
+
+    /** Null if it never does. */
+    @Column
+    private Instant expiresAt;
+
     @Column(nullable = false)
     private Instant createdAt;
 
-    public PersonalTokenEntity(UserEntity user, String name, String tokenHash) {
+    public PersonalTokenEntity(UserEntity user, String name, String tokenHash, boolean writable, Instant expiresAt) {
         this.user = user;
         this.name = name;
         this.tokenHash = tokenHash;
+        this.writable = writable;
+        this.expiresAt = expiresAt;
+    }
+
+    public boolean isExpired() {
+        return expiresAt != null && !expiresAt.isAfter(Instant.now());
     }
 
     @PrePersist
