@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
@@ -205,6 +206,29 @@ public class McpWriteToolsIT {
     }
 
     @Test
+    public void updatesKeepTheSpacesOfWhatIsNotGiven() throws Exception {
+        // the API saves the texts as they come
+        change("/dataset/" + datasetId, "{\"name\":\"photos\",\"description\":\" Holidays \"}");
+        change("/tag-info/" + tagInfoId, "{\"tagName\":\"year\",\"description\":\" When \",\"alias\":\" any \",\"type\":\"LONG\"}");
+
+        call("update_dataset", "<dataset>,\"name\":\"trips\"");
+        call("update_tag_info", "<tagInfo>,\"sortable\":true");
+
+        assertThat(this.<String>api("/dataset/" + datasetId, "$.description")).isEqualTo(" Holidays ");
+        assertThat(this.<Map<String, Object>>api("/tag-info/" + tagInfoId, "$"))
+                .containsEntry("description", " When ").containsEntry("alias", " any ").containsEntry("sortable", true);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true, true", "yes, true", "false, false", "no, false"})
+    public void booleanTag(String value, boolean saved) throws Exception {
+        call("add_item_tag", "<item>,\"name\":\"seen\",\"value\":\"" + value + "\",\"type\":\"BOOLEAN\"");
+
+        assertThat(this.<List<Object>>api("/dataset/" + datasetId + "/item/" + itemId, "$.tags[?(@.name == 'seen')].value"))
+                .containsExactly(saved);
+    }
+
+    @Test
     public void deleteTagInfo() throws Exception {
         assertThat(call("delete_tag_info", "\"tagInfoId\":" + tagInfoId)).isEqualTo(DONE);
 
@@ -222,6 +246,7 @@ public class McpWriteToolsIT {
             "reindex_item    | <dataset>,\"itemId\":0                          | Item id=0 not found",
             "add_item_tag    | <item>,\"name\":\"\",\"value\":\"x\"            | Tag name cannot be empty",
             "add_item_tag    | <item>,\"name\":\"y\",\"value\":\"x\",\"type\":\"LONG\" | Invalid number value: x",
+            "add_item_tag    | <item>,\"name\":\"y\",\"value\":\"x\",\"type\":\"BOOLEAN\" | Invalid boolean value: x",
             "delete_item_tag | <item>,\"tagId\":0                              | Tag id=0 not found",
             "create_tag_info | \"tagName\":\"\"                                | Tag name cannot be empty",
             "create_tag_info | \"tagName\":\"year\"                            | Tag name=year already exists",
@@ -269,6 +294,11 @@ public class McpWriteToolsIT {
 
     private <T> T api(String path, String expression) throws Exception {
         return JsonPath.read(read(mvc, session, path), expression);
+    }
+
+    private void change(String path, String body) throws Exception {
+        mvc.perform(put("/api" + path).header(HttpHeaders.AUTHORIZATION, session)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isNoContent());
     }
 
     private int found(String search) throws Exception {

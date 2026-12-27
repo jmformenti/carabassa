@@ -6,6 +6,7 @@ import java.net.URLConnection;
 import java.util.Base64;
 import java.util.function.Function;
 
+import org.apache.commons.lang3.BooleanUtils;
 import org.atypical.carabassa.core.component.util.LocalizedMessage;
 import org.atypical.carabassa.core.exception.EntityNotFoundException;
 import org.atypical.carabassa.core.model.Dataset;
@@ -162,6 +163,9 @@ public class ItemTools {
                     + "for this tag. Without it, a date is a DATE and any other text a STRING, and a number saved as "
                     + "text is not found with > or <.") ValueType type) {
         Assert.hasLength(name, localizedMessage.getText("api.dataset.item.tag.name.notEmpty"));
+        // otherwise, any other text would be saved as false
+        Assert.isTrue(type != ValueType.BOOLEAN || BooleanUtils.toBooleanObject(value) != null,
+                () -> "Invalid boolean value: " + value);
         return new IdResult(datasetService.addItemTag(datasetService.findById(datasetId), itemId,
                 new TagImpl(name, value, type, null)));
     }

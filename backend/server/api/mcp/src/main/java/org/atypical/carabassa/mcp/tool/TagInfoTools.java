@@ -75,8 +75,13 @@ public class TagInfoTools {
             @McpToolParam(required = false, description = "Type of its values.") ValueType type) {
         TagInfo current = tagInfoService.findById(tagInfoId);
         TagInfo changed = new TagInfoImpl();
-        setGiven(changed, current.getTagName(), current.getDescription(), current.getAlias(), current.getInternal(),
-                current.getSortable(), current.getShowInHelp(), current.getType());
+        changed.setTagName(current.getTagName());
+        changed.setDescription(current.getDescription());
+        changed.setAlias(current.getAlias());
+        changed.setInternal(current.getInternal());
+        changed.setSortable(current.getSortable());
+        changed.setShowInHelp(current.getShowInHelp());
+        changed.setType(current.getType());
         setGiven(changed, tagName, description, alias, internal, sortable, showInHelp, type);
         tagInfoService.update(tagInfoId, changed);
     }

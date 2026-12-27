@@ -50,7 +50,7 @@ public class DatasetTools {
             @McpToolParam(description = "Dataset name (must be unique): letters, digits, \"-\" and \"_\".") String name,
             @McpToolParam(required = false, description = "Optional description.") String description)
             throws IOException {
-        return new IdResult(datasetService.create(toDataset(name, description)).getId());
+        return new IdResult(datasetService.create(toDataset(name, StringUtils.trimToNull(description))).getId());
     }
 
     @McpTool(name = "update_dataset",
@@ -63,7 +63,7 @@ public class DatasetTools {
         Dataset current = datasetService.findById(datasetId);
         String currentName = current.getName();
         Dataset changed = toDataset(name == null ? currentName : name,
-                description == null ? current.getDescription() : description);
+                description == null ? current.getDescription() : StringUtils.trimToNull(description));
         changed.setId(datasetId);
         datasetService.update(currentName, changed);
     }
@@ -76,7 +76,7 @@ public class DatasetTools {
 
     private Dataset toDataset(String name, String description) {
         Dataset dataset = new DatasetImpl(name);
-        dataset.setDescription(StringUtils.trimToNull(description));
+        dataset.setDescription(description);
         return dataset;
     }
 
