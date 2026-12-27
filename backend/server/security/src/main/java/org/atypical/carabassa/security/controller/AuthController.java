@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Size;
 import org.atypical.carabassa.security.dto.LoginRequest;
 import org.atypical.carabassa.security.dto.LoginResponse;
 import org.atypical.carabassa.security.dto.NewPersonalTokenResponse;
+import org.atypical.carabassa.security.dto.PasswordChangeRequest;
 import org.atypical.carabassa.security.dto.PersonalTokenResponse;
 import org.atypical.carabassa.security.dto.UserRequest;
 import org.atypical.carabassa.security.dto.UserResponse;
@@ -88,7 +89,7 @@ public class AuthController {
     @PutMapping("/me/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changeMyPassword(@RequestBody @Valid PasswordChangeRequest request, Principal principal) {
-        accountService.changePassword(principal.getName(), request.password());
+        accountService.changePassword(principal.getName(), request.getPassword());
     }
 
     @PutMapping("/me/default-dataset")
@@ -124,7 +125,6 @@ public class AuthController {
 
 }
 
-record PasswordChangeRequest(String password) {}
 record DefaultDatasetRequest(String defaultDataset) {}
 // the default text of the limit does not say the number in this application
 record PersonalTokenRequest(@NotBlank @Size(max = 100, message = "must have 100 characters at most") String name) {}
