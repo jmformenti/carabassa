@@ -47,8 +47,16 @@ Other agents need the same: the address, HTTP as the transport ("Streamable HTTP
 | `list_datasets` | Lists the datasets | `page`, `size` |
 | `get_dataset` | Gets a dataset by its identifier | `datasetId` |
 | `get_dataset_by_name` | Gets a dataset by its name | `datasetName` |
+| `list_items` | Lists or searches the photos and videos of a dataset, the newest first | `datasetId`, `search`, `includeTags`, `page`, `size` |
+| `get_item` | Gets an item with all its tags | `datasetId`, `itemId` |
+| `get_item_thumbnail` | Shows the thumbnail of an item to the agent, as an image | `datasetId`, `itemId` |
+| `item_exists_by_hash` | Says if a file is in the dataset, by its MD5 hash | `datasetId`, `fileHash` |
+| `list_items_by_tag` | Lists the items that have a tag, with its value | `datasetId`, `tagName`, `page`, `size` |
+| `list_tag_values` | Lists the different values of a tag in a dataset | `datasetId`, `tagName`, `page`, `size` |
+| `list_tag_infos` | Lists what is known of each tag: description, alias, type... | `page`, `size` |
+| `get_tag_info` | Gets what is known of a tag by its identifier | `tagInfoId` |
 
-A list comes in pages: `{items, page, size, total}`. The first page is 0, and a page has 20 elements if the agent does not say how many, and 100 at most.
+A list comes in pages: `{items, page, size, total}`. The first page is 0. A page has 20 elements if the agent does not say how many (50 in `list_tag_values` and `list_tag_infos`), and 100 at most.
 
 ## Without authentication
 
