@@ -87,24 +87,13 @@ In `frontend/eslint.config.mjs`:
 
 ## MCP Server
 
-AI agents use Carabassa through MCP (Model Context Protocol). There are two servers, until the one in Python is removed:
-
-### In the backend
-At `/mcp`, in the module `backend/server/api/mcp`. It has all the tools except the one to upload files. `docs/mcp.md` says how to connect an agent, with a personal token.
+AI agents use Carabassa through MCP (Model Context Protocol), at `/mcp` of the backend. The module is `backend/server/api/mcp`. There is no tool to upload files, because the server cannot read the ones of the agent's computer. `docs/mcp.md` says how to connect an agent, with a personal token.
 
 A tool is a method with `@McpTool` that calls the services of `core`. `ToolInterceptor` goes around all of them. It decides what the agent reads when one fails, so a tool only throws the exception. It also asks for the permission to write before any tool that is not marked with `readOnlyHint = true`, so a new one only has to have the right mark.
-
-### In Python
-The `mcp-server/` directory exposes the REST API as tools.
-
-- **Capabilities:** query datasets, list/search/get items and tags, upload files, manage tag metadata.
-- **Interfaces:** stdio transport (MCP protocol); configured via `CARABASSA_BASE_URL` and `CARABASSA_WRITE_ENABLED` environment variables.
-- **Responsibilities:** read-only by default (12 tools); write operations (create/update/delete) require `CARABASSA_WRITE_ENABLED=true`.
 
 ## Important notes
 
 - When the REST API changes (new endpoints, modified request/response fields, removed operations), update:
-  - `backend/server/api/mcp` — the tools of the backend that give the same data
-  - `mcp-server/carabassa_mcp/server.py` — MCP tools that wrap the API
+  - `backend/server/api/mcp` — the MCP tools that give the same data
   - `cli/` — the Carabassa CLI client
 - Yarn does not add package versions published less than 3 days ago, and packages cannot run install scripts (`frontend/.yarnrc.yml`). For an urgent security fix, skip the wait once with `YARN_NPM_MINIMAL_AGE_GATE=0 yarn up <package>`, and say so in the pull request.

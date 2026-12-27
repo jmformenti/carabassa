@@ -78,3 +78,12 @@ A list comes in pages: `{items, page, size, total}`. The first page is 0. A page
 ## Without authentication
 
 When authentication is disabled (`carabassa.auth.enabled=false`), `/mcp` does not ask for a token either: whoever can reach the server can read with its tools. The ones that change data do not work.
+
+## Coming from the Python server
+
+There was another MCP server, in Python (`carabassa-mcp`), that ran on the computer of the agent. To change to this one:
+
+- Remove the old server from the configuration of the agent, and connect it as explained above. The address replaces `CARABASSA_BASE_URL`, and the permission of the token replaces `CARABASSA_WRITE_ENABLED`.
+- The tools have the same names, but their parameters are written as in the API: `datasetId`, and not `dataset_id`.
+- `get_item_thumbnail` replaces `get_item_thumbnail_url`: the agent sees the image.
+- `add_item` and `get_item_content_url` are gone. Use the web or the CLI to upload files, and the web to download them.
