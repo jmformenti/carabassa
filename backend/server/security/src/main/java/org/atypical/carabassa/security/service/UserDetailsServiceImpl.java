@@ -1,5 +1,6 @@
 package org.atypical.carabassa.security.service;
 
+import org.atypical.carabassa.core.model.Permission;
 import org.atypical.carabassa.security.entity.UserEntity;
 import org.atypical.carabassa.security.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +34,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                 user.getPasswordHash(),
                 user.isEnabled(),
                 true, true, true,
-                List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()), new SimpleGrantedAuthority(SESSION))
+                List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()), new SimpleGrantedAuthority(SESSION),
+                        new SimpleGrantedAuthority(Permission.WRITE))
         );
     }
 

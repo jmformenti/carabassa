@@ -6,7 +6,9 @@ import jakarta.validation.constraints.Size;
 import org.atypical.carabassa.security.dto.LoginRequest;
 import org.atypical.carabassa.security.dto.LoginResponse;
 import org.atypical.carabassa.security.dto.NewPersonalTokenResponse;
+import org.atypical.carabassa.security.dto.PasswordChangeRequest;
 import org.atypical.carabassa.security.dto.PersonalTokenResponse;
+import org.atypical.carabassa.security.dto.TokenExpiration;
 import org.atypical.carabassa.security.dto.UserRequest;
 import org.atypical.carabassa.security.dto.UserResponse;
 import org.atypical.carabassa.security.service.AccountService;
@@ -28,6 +30,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.security.Principal;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 @RestController
@@ -88,7 +91,7 @@ public class AuthController {
     @PutMapping("/me/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changeMyPassword(@RequestBody @Valid PasswordChangeRequest request, Principal principal) {
-        accountService.changePassword(principal.getName(), request.password());
+        accountService.changePassword(principal.getName(), request.getPassword());
     }
 
     @PutMapping("/me/default-dataset")
@@ -105,7 +108,7 @@ public class AuthController {
     @PostMapping("/me/tokens")
     @ResponseStatus(HttpStatus.CREATED)
     public NewPersonalTokenResponse createMyToken(@RequestBody @Valid PersonalTokenRequest request, Principal principal) {
-        return personalTokenService.create(principal.getName(), request.name());
+        return personalTokenService.create(principal.getName(), request.name(), request.writable(), request.expiration());
     }
 
     @DeleteMapping("/me/tokens/{id}")
@@ -124,7 +127,18 @@ public class AuthController {
 
 }
 
-record PasswordChangeRequest(String password) {}
 record DefaultDatasetRequest(String defaultDataset) {}
-// the default text of the limit does not say the number in this application
-record PersonalTokenRequest(@NotBlank @Size(max = 100, message = "must have 100 characters at most") String name) {}
+
+/** Only the name is required: without the rest, the token only reads and expires in one year. */
+record PersonalTokenRequest(
+        // the default text of the limit does not say the number in this application
+        @NotBlank @Size(max = 100, message = "must have 100 characters at most") String name,
+        Boolean writable,
+        TokenExpiration expiration) {
+
+    PersonalTokenRequest {
+        writable = Objects.requireNonNullElse(writable, false);
+        expiration = Objects.requireNonNullElse(expiration, TokenExpiration.YEAR_1);
+    }
+
+}

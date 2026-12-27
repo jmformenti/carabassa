@@ -154,5 +154,5 @@ print(f"Downloaded to: {file_path}")
 **Environment Variables:**
 
 -   `CARABASSA_API_URL`: Base URL for the Carabassa API (default: `http://localhost:8080/api/`).
--   `CARABASSA_TOKEN`: JWT authentication token for the Carabassa API. Obtain it by logging in via the API or the web UI.
+-   `CARABASSA_TOKEN`: Authentication token for the Carabassa API. Create a personal token in the Profile page of the web UI, with the permission "Read and write", because the taggers change data. The session token that the API gives at login works too.
 -   `CARABASSA_REPO_CACHE`: Directory used to cache downloaded files (default: `~/.cache/carabassa`).

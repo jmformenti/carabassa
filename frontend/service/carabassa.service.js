@@ -317,13 +317,13 @@ export class CarabassaService {
     )
   }
 
-  createMyToken(name) {
+  createMyToken(token) {
     return this.fetch(
       `${this.apiBaseURL}/api/auth/me/tokens`,
       {
         method: 'POST',
         headers: this._headers(),
-        body: { name }
+        body: token
       }
     )
   }

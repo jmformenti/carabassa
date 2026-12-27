@@ -4,6 +4,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.atypical.carabassa.core.model.Permission;
 import org.atypical.carabassa.security.service.JwtService;
 import org.atypical.carabassa.security.service.PersonalTokenService;
 import org.atypical.carabassa.security.service.UserDetailsServiceImpl;
@@ -13,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -64,9 +66,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     /** Without the role of the user nor the authority of a session: SecurityConfiguration says what it can do. */
     private void authenticatePersonalToken(String token, HttpServletRequest request) {
-        personalTokenService.findUsername(token).ifPresentOrElse(
-                username -> authenticate(username, List.of(), request),
-                () -> logger.warn("Unknown personal token, or its user is disabled"));
+        personalTokenService.findUsable(token).ifPresentOrElse(
+                found -> authenticate(found.getUser().getUsername(),
+                        found.isWritable() ? List.of(new SimpleGrantedAuthority(Permission.WRITE)) : List.of(), request),
+                () -> logger.warn("Unknown or expired personal token, or its user is disabled"));
     }
 
     private void authenticateSession(String token, HttpServletRequest request) {

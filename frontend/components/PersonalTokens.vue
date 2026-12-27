@@ -14,18 +14,20 @@
       </v-btn>
     </div>
     <p class="text-body-medium text-grey-darken-1">
-      Tokens let an agent or a script use Carabassa without your password. They are read-only.
+      Tokens let an agent or a script use Carabassa without your password.
     </p>
 
     <v-list v-if="tokens.length">
       <v-list-item
         v-for="token in tokens"
         :key="token.id"
-        class="px-0"
+        class="px-0 py-2"
       >
         <v-list-item-title class="text-wrap text-break">{{ token.name }}</v-list-item-title>
-        <v-list-item-subtitle>
-          Created on {{ formatDate(token.createdAt, { dateStyle: 'medium' }) }}
+        <v-list-item-subtitle>{{ permissionOf(token) }}</v-list-item-subtitle>
+        <v-list-item-subtitle>Created on {{ shortDate(token.createdAt) }}</v-list-item-subtitle>
+        <v-list-item-subtitle :class="{ 'text-error font-weight-medium opacity-100': isExpired(token) }">
+          {{ expirationOf(token) }}
         </v-list-item-subtitle>
         <template #append>
           <v-btn
@@ -66,6 +68,21 @@
               prepend-inner-icon="mdi-key"
               :rules="nameRules"
               required
+            />
+            <v-select
+              v-model="writable"
+              :items="PERMISSIONS"
+              color="orange-darken-4"
+              label="Permission"
+              prepend-inner-icon="mdi-shield-key"
+              class="mt-2"
+            />
+            <v-select
+              v-model="expiration"
+              :items="EXPIRATIONS"
+              color="orange-darken-4"
+              label="Expires"
+              prepend-inner-icon="mdi-calendar-clock"
             />
           </v-card-text>
           <v-card-actions>
@@ -140,6 +157,17 @@ import { ref, onMounted } from 'vue'
 import { useNuxtApp } from '#app'
 import { formatDate } from '~/utils/itemUtils'
 
+const PERMISSIONS = [
+  { title: 'Read-only', value: false },
+  { title: 'Read and write', value: true }
+]
+const EXPIRATIONS = [
+  { title: '30 days', value: 'DAYS_30' },
+  { title: '90 days', value: 'DAYS_90' },
+  { title: '1 year', value: 'YEAR_1' },
+  { title: 'Never', value: 'NEVER' }
+]
+
 const { $carabassa, $notification: notifier } = useNuxtApp()
 const { copyText } = useItemActions()
 
@@ -149,6 +177,8 @@ const loaded = ref(false)
 const newDialog = ref(false)
 const valid = ref(false)
 const name = ref('')
+const writable = ref(false)
+const expiration = ref('YEAR_1')
 const creating = ref(false)
 const created = ref(false)
 const newToken = ref('')
@@ -162,6 +192,17 @@ const nameRules = [
   v => v.trim().length <= 100 || 'Name must be at most 100 characters'
 ]
 
+const shortDate = (date) => formatDate(date, { dateStyle: 'medium' })
+
+const permissionOf = (token) => PERMISSIONS.find(({ value }) => value === token.writable).title
+
+const isExpired = ({ expiresAt }) => Boolean(expiresAt) && new Date(expiresAt) <= new Date()
+
+const expirationOf = (token) => {
+  if (!token.expiresAt) return 'Never expires'
+  return `${isExpired(token) ? 'Expired' : 'Expires'} on ${shortDate(token.expiresAt)}`
+}
+
 const loadTokens = async () => {
   try {
     tokens.value = await $carabassa.getMyTokens()
@@ -173,6 +214,8 @@ const loadTokens = async () => {
 
 const openNewDialog = () => {
   name.value = ''
+  writable.value = false
+  expiration.value = 'YEAR_1'
   created.value = false
   newDialog.value = true
 }
@@ -180,7 +223,11 @@ const openNewDialog = () => {
 const createToken = async () => {
   creating.value = true
   try {
-    const answer = await $carabassa.createMyToken(name.value.trim())
+    const answer = await $carabassa.createMyToken({
+      name: name.value.trim(),
+      writable: writable.value,
+      expiration: expiration.value
+    })
     newToken.value = answer.token
     created.value = true
     await loadTokens()

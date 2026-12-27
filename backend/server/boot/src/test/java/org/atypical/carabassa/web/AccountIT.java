@@ -4,6 +4,7 @@ import static org.hamcrest.Matchers.containsStringIgnoringCase;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -17,8 +18,11 @@ import java.util.List;
 import org.atypical.carabassa.security.service.JwtService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -32,9 +36,12 @@ import com.jayway.jsonpath.JsonPath;
 @SpringBootTest(properties = {
         "carabassa.auth.enabled=true",
         "carabassa.auth.jwt.secret=accountITSecretOnlyForTestsThatIsLongEnoughForHmacSha256",
-        "spring.datasource.url=jdbc:h2:mem:account;DB_CLOSE_ON_EXIT=FALSE"
+        "spring.datasource.url=jdbc:h2:mem:account;DB_CLOSE_ON_EXIT=FALSE",
+        // with this level, Spring writes every request in the log
+        "logging.level.org.springframework.web.servlet.mvc.method.annotation.RequestResponseBodyMethodProcessor=TRACE"
 })
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 public class AccountIT {
 
     private static final String USERS_URL = "/api/auth/users";
@@ -224,6 +231,18 @@ public class AccountIT {
 
         login("anna", "secret").andExpect(status().isUnauthorized());
         login("anna", "other").andExpect(status().isOk());
+    }
+
+    @Test
+    public void passwordsAreNotInTheLog(CapturedOutput output) throws Exception {
+        Integer id = createUser("anna", "USER", null);
+        login("anna", "secret").andExpect(status().isOk());
+        send(put(USERS_URL + "/" + id), "admin", user("anna", "second-one", "USER", true, null)).andExpect(status().isOk());
+        send(put("/api/auth/me/password"), "anna", "{\"password\":\"third-one\"}").andExpect(status().isNoContent());
+
+        for (String password : List.of("secret", "second-one", "third-one")) {
+            assertFalse(output.getAll().contains(password), password + " is in the log");
+        }
     }
 
     @Test

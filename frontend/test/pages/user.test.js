@@ -6,8 +6,9 @@ import { useAuthStore } from '~/stores/auth'
 
 const SESSION = { token: 'h.e30.s', username: 'alice', role: 'USER', defaultDataset: 'holidays' }
 const DATASETS = [{ id: 1, name: 'holidays' }, { id: 2, name: 'family' }]
-const SCRIPT = { id: 1, name: 'backup script', createdAt: '2026-01-05T10:00:00Z' }
-const AGENT = { id: 2, name: 'agent', createdAt: '2026-02-01T10:00:00Z' }
+const SCRIPT = { id: 1, name: 'backup script', createdAt: '2026-01-05T10:00:00Z', writable: false, expiresAt: null }
+const AGENT = { id: 2, name: 'agent', createdAt: '2026-02-01T10:00:00Z', writable: true, expiresAt: '2999-02-01T10:00:00Z' }
+const EXPIRED = { id: 3, name: 'old agent', createdAt: '2025-01-05T10:00:00Z', writable: false, expiresAt: '2025-02-04T10:00:00Z' }
 const SECRET = 'cbs_kWn7mBq2ZxT4vYp9RsC1dFg6HjL8aQe3UoI5tEw0-_A'
 
 describe('Profile page', () => {
@@ -27,9 +28,10 @@ describe('Profile page', () => {
   const activeDialog = () => document.querySelector('.v-dialog.v-overlay--active')
   const dialogButton = (text) => [...(activeDialog()?.querySelectorAll('.v-btn') ?? [])]
     .find(button => button.textContent.trim() === text)
-  const fieldInput = (label) => [...activeDialog().querySelectorAll('.v-input')]
+  const field = (label) => [...activeDialog().querySelectorAll('.v-input')]
     .find(input => input.querySelector('label')?.textContent.trim() === label)
-    .querySelector('input')
+  const fieldInput = (label) => field(label).querySelector('input')
+  const chosen = (label) => field(label).querySelector('.v-select__selection-text')?.textContent.trim()
 
   const type = (label, value) => {
     const input = fieldInput(label)
@@ -57,8 +59,8 @@ describe('Profile page', () => {
     await vi.waitFor(() => expect(activeDialog()?.textContent).toContain('Default Dataset'))
   }
 
-  const chooseDataset = async (name) => {
-    activeDialog().querySelector('.v-select .v-field').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  const choose = async (label, name) => {
+    field(label).querySelector('.v-field').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     let option
     await vi.waitFor(() => {
       option = [...document.querySelectorAll('.v-overlay--active .v-list-item')]
@@ -66,9 +68,10 @@ describe('Profile page', () => {
       expect(option).toBeDefined()
     })
     option.click()
-    await vi.waitFor(() =>
-      expect(activeDialog().querySelector('.v-select__selection-text')?.textContent.trim()).toBe(name))
+    await vi.waitFor(() => expect(chosen(label)).toBe(name))
   }
+
+  const chooseDataset = (name) => choose('Dataset shown after login', name)
 
   beforeEach(() => {
     carabassa = useNuxtApp().$carabassa
@@ -229,6 +232,7 @@ describe('Profile page', () => {
   describe('personal tokens', () => {
     const rows = () => wrapper.findAll('.v-list-item')
     const names = () => rows().map(row => row.find('.v-list-item-title').text())
+    const details = () => rows().map(row => row.findAll('.v-list-item-subtitle').map(detail => detail.text()))
     const shownToken = () => activeDialog().querySelector('textarea')?.value
     // a field keeps its value out of the text of the page
     const inThePage = (text) => document.body.innerHTML.includes(text)
@@ -239,9 +243,10 @@ describe('Profile page', () => {
       await vi.waitFor(() => expect(activeDialog()?.textContent).toContain('New token'))
     }
 
-    const createToken = async (name) => {
+    const createToken = async (name, options = {}) => {
       await openNewDialog()
       type('Name', name)
+      for (const [label, option] of Object.entries(options)) await choose(label, option)
       await vi.waitFor(() => expect(dialogButton('Create').disabled).toBe(false))
       dialogButton('Create').click()
     }
@@ -251,13 +256,17 @@ describe('Profile page', () => {
       await vi.waitFor(() => expect(activeDialog()?.textContent).toContain('Revoke token'))
     }
 
-    it('lists the name and the creation date of each one', async () => {
+    it('lists the name, the permission and the dates of each one', async () => {
+      carabassa.getMyTokens.mockResolvedValue([EXPIRED, AGENT, SCRIPT])
       await mountPage()
 
-      const date = ({ createdAt }) => new Date(createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })
-      expect(names()).toEqual(['agent', 'backup script'])
-      expect(rows()[0].text()).toContain(`Created on ${date(AGENT)}`)
-      expect(rows()[1].text()).toContain(`Created on ${date(SCRIPT)}`)
+      const date = (text) => new Date(text).toLocaleDateString(undefined, { dateStyle: 'medium' })
+      expect(names()).toEqual(['old agent', 'agent', 'backup script'])
+      expect(details()).toEqual([
+        ['Read-only', `Created on ${date(EXPIRED.createdAt)}`, `Expired on ${date(EXPIRED.expiresAt)}`],
+        ['Read and write', `Created on ${date(AGENT.createdAt)}`, `Expires on ${date(AGENT.expiresAt)}`],
+        ['Read-only', `Created on ${date(SCRIPT.createdAt)}`, 'Never expires']
+      ])
       expect(wrapper.text()).not.toContain('You have no tokens.')
     })
 
@@ -287,7 +296,7 @@ describe('Profile page', () => {
 
       await vi.waitFor(() => expect(shownToken()).toBe(SECRET))
       expect(createMyToken).toHaveBeenCalledTimes(1)
-      expect(createMyToken).toHaveBeenCalledWith('agent')
+      expect(createMyToken).toHaveBeenCalledWith({ name: 'agent', writable: false, expiration: 'YEAR_1' })
       expect(activeDialog().textContent).toContain('Copy it now. You will not be able to see it again.')
       await vi.waitFor(() => expect(names()).toEqual(['agent', 'backup script']))
 
@@ -304,6 +313,26 @@ describe('Profile page', () => {
       expect(fieldInput('Name').value).toBe('')
       expect(shownToken()).toBeUndefined()
       expect(inThePage(SECRET)).toBe(false)
+    })
+
+    it.each([
+      ['30 days', 'DAYS_30'],
+      ['90 days', 'DAYS_90'],
+      ['Never', 'NEVER']
+    ])('sends the chosen permission and when it expires: %s', async (option, expiration) => {
+      const createMyToken = vi.spyOn(carabassa, 'createMyToken').mockResolvedValue({ ...AGENT, token: SECRET })
+      await mountPage()
+
+      await createToken('agent', { Permission: 'Read and write', Expires: option })
+
+      await vi.waitFor(() => expect(shownToken()).toBe(SECRET))
+      expect(createMyToken).toHaveBeenCalledWith({ name: 'agent', writable: true, expiration })
+
+      dialogButton('Close').click()
+      await vi.waitFor(() => expect(activeDialog()).toBeNull())
+      await openNewDialog()
+      expect(chosen('Permission')).toBe('Read-only')
+      expect(chosen('Expires')).toBe('1 year')
     })
 
     it.each([
@@ -329,7 +358,8 @@ describe('Profile page', () => {
 
       await createToken(` ${'a'.repeat(100)} `)
 
-      await vi.waitFor(() => expect(createMyToken).toHaveBeenCalledWith('a'.repeat(100)))
+      await vi.waitFor(() =>
+        expect(createMyToken).toHaveBeenCalledWith(expect.objectContaining({ name: 'a'.repeat(100) })))
     })
 
     it('shows the reason and keeps the name when it cannot be created', async () => {
