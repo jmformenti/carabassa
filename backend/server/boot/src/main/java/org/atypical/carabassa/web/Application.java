@@ -2,6 +2,7 @@ package org.atypical.carabassa.web;
 
 import org.atypical.carabassa.core.configuration.CoreConfiguration;
 import org.atypical.carabassa.indexer.rdbms.configuration.IndexerRdbmsConfiguration;
+import org.atypical.carabassa.mcp.configuration.McpConfiguration;
 import org.atypical.carabassa.restapi.configuration.RestApiConfiguration;
 import org.atypical.carabassa.security.configuration.SecurityModuleConfiguration;
 import org.atypical.carabassa.storage.fs.configuration.StorageFSConfiguration;
@@ -21,7 +22,8 @@ import java.nio.file.Paths;
 import java.util.TimeZone;
 
 @SpringBootApplication(scanBasePackageClasses = {CoreConfiguration.class, RestApiConfiguration.class,
-        IndexerRdbmsConfiguration.class, StorageFSConfiguration.class, SecurityModuleConfiguration.class})
+        McpConfiguration.class, IndexerRdbmsConfiguration.class, StorageFSConfiguration.class,
+        SecurityModuleConfiguration.class})
 public class Application extends SpringBootServletInitializer {
 
     private static final Logger logger = LoggerFactory.getLogger(Application.class);
