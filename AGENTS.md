@@ -90,7 +90,7 @@ In `frontend/eslint.config.mjs`:
 AI agents use Carabassa through MCP (Model Context Protocol). There are two servers, until the one of the backend has all the tools:
 
 ### In the backend
-At `/mcp`, in the module `backend/server/api/mcp`. For now it has the tools that read datasets. `docs/mcp.md` says how to connect an agent, with a personal token.
+At `/mcp`, in the module `backend/server/api/mcp`. For now it only has the tools that read. `docs/mcp.md` says how to connect an agent, with a personal token.
 
 A tool is a method with `@McpTool` that calls the services of `core`. `ToolInterceptor` goes around all of them: it decides what the agent reads when one fails, so a tool only throws the exception.
 

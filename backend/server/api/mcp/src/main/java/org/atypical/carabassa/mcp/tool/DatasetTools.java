@@ -13,6 +13,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class DatasetTools {
 
+    static final String DATASET_ID = "Numeric dataset identifier.";
+
     @Autowired
     private DatasetService datasetService;
 
@@ -26,7 +28,7 @@ public class DatasetTools {
 
     @McpTool(name = "get_dataset", description = "Get a dataset by its numeric ID.",
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false))
-    public DatasetResult getDataset(@McpToolParam(description = "Numeric dataset identifier.") Long datasetId) {
+    public DatasetResult getDataset(@McpToolParam(description = DATASET_ID) Long datasetId) {
         return DatasetResult.of(datasetService.findById(datasetId));
     }
 

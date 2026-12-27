@@ -30,6 +30,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import org.springframework.util.Assert;
 
@@ -185,7 +186,10 @@ public class DatasetDbIndexer implements DatasetIndexer {
 
     @Override
     public Page<ItemTagInfo> findItemTagsByName(Dataset dataset, String tagName, Pageable pageable) {
-        return indexedItemRepository.findItemTagsByName(dataset.getId(), tagName, pageable)
+        // without an order, the pages could repeat or skip tags
+        Pageable sortedPageable = pageable.getSort().isSorted() ? pageable
+                : PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id", "t.id"));
+        return indexedItemRepository.findItemTagsByName(dataset.getId(), tagName, sortedPageable)
                 .map(tuple -> new ItemTagInfoImpl((Long) tuple[0], (Tag) tuple[1]));
     }
 
