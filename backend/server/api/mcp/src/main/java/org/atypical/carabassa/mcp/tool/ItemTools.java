@@ -6,11 +6,15 @@ import java.net.URLConnection;
 import java.util.Base64;
 import java.util.function.Function;
 
+import org.atypical.carabassa.core.component.util.LocalizedMessage;
 import org.atypical.carabassa.core.exception.EntityNotFoundException;
 import org.atypical.carabassa.core.model.Dataset;
 import org.atypical.carabassa.core.model.IndexedItem;
+import org.atypical.carabassa.core.model.enums.ValueType;
+import org.atypical.carabassa.core.model.impl.TagImpl;
 import org.atypical.carabassa.core.search.SearchCriteriaParser;
 import org.atypical.carabassa.core.service.DatasetService;
+import org.atypical.carabassa.mcp.result.IdResult;
 import org.atypical.carabassa.mcp.result.ItemExistsResult;
 import org.atypical.carabassa.mcp.result.ItemResult;
 import org.atypical.carabassa.mcp.result.ItemTagResult;
@@ -22,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
+import org.springframework.util.Assert;
 
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.ImageContent;
@@ -34,6 +39,9 @@ public class ItemTools {
 
     @Autowired
     private DatasetService datasetService;
+
+    @Autowired
+    private LocalizedMessage localizedMessage;
 
     @McpTool(name = "list_items", description = """
             List items in a dataset with optional search and pagination, the newest first.
@@ -127,6 +135,43 @@ public class ItemTools {
             @McpToolParam(required = false, description = Pages.LONG_SIZE) Integer size) {
         return PageResult.of(datasetService.findDistinctValuesByTagName(datasetService.findById(datasetId), tagName,
                 Pages.ofLong(page, size, Sort.unsorted())), Function.identity());
+    }
+
+    @McpTool(name = "delete_item", description = "Delete an item from a dataset.",
+            annotations = @McpAnnotations(readOnlyHint = false, destructiveHint = true, openWorldHint = false))
+    public void deleteItem(@McpToolParam(description = DatasetTools.DATASET_ID) Long datasetId,
+            @McpToolParam(description = ITEM_ID) Long itemId) throws IOException {
+        datasetService.deleteItem(datasetService.findById(datasetId), itemId);
+    }
+
+    @McpTool(name = "reindex_item",
+            description = "Reindex an item: recalculates hash, file type, archive date, and tags.",
+            annotations = @McpAnnotations(readOnlyHint = false, destructiveHint = false, openWorldHint = false))
+    public void reindexItem(@McpToolParam(description = DatasetTools.DATASET_ID) Long datasetId,
+            @McpToolParam(description = ITEM_ID) Long itemId) throws IOException {
+        datasetService.reindex(datasetService.findById(datasetId), itemId);
+    }
+
+    @McpTool(name = "add_item_tag", description = "Add a tag (name/value pair) to an item.",
+            annotations = @McpAnnotations(readOnlyHint = false, destructiveHint = false, openWorldHint = false))
+    public IdResult addItemTag(@McpToolParam(description = DatasetTools.DATASET_ID) Long datasetId,
+            @McpToolParam(description = ITEM_ID) Long itemId,
+            @McpToolParam(description = "Tag name (e.g. \"person\", \"year\", \"location\").") String name,
+            @McpToolParam(description = "Tag value (e.g. \"John\", \"2023\", \"Barcelona\").") String value,
+            @McpToolParam(required = false, description = "Type of the value: use the one that list_tag_infos gives "
+                    + "for this tag. Without it, a date is a DATE and any other text a STRING, and a number saved as "
+                    + "text is not found with > or <.") ValueType type) {
+        Assert.hasLength(name, localizedMessage.getText("api.dataset.item.tag.name.notEmpty"));
+        return new IdResult(datasetService.addItemTag(datasetService.findById(datasetId), itemId,
+                new TagImpl(name, value, type, null)));
+    }
+
+    @McpTool(name = "delete_item_tag", description = "Remove a tag from an item.",
+            annotations = @McpAnnotations(readOnlyHint = false, destructiveHint = true, openWorldHint = false))
+    public void deleteItemTag(@McpToolParam(description = DatasetTools.DATASET_ID) Long datasetId,
+            @McpToolParam(description = ITEM_ID) Long itemId,
+            @McpToolParam(description = "Numeric tag identifier.") Long tagId) {
+        datasetService.deleteItemTag(datasetService.findById(datasetId), itemId, tagId);
     }
 
     /** Not always a JPEG: the thumbnails of PNG and GIF photos keep their format, and a model rejects a wrong type. */

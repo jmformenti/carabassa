@@ -87,12 +87,12 @@ In `frontend/eslint.config.mjs`:
 
 ## MCP Server
 
-AI agents use Carabassa through MCP (Model Context Protocol). There are two servers, until the one of the backend has all the tools:
+AI agents use Carabassa through MCP (Model Context Protocol). There are two servers, until the one in Python is removed:
 
 ### In the backend
-At `/mcp`, in the module `backend/server/api/mcp`. For now it only has the tools that read. `docs/mcp.md` says how to connect an agent, with a personal token.
+At `/mcp`, in the module `backend/server/api/mcp`. It has all the tools except the one to upload files. `docs/mcp.md` says how to connect an agent, with a personal token.
 
-A tool is a method with `@McpTool` that calls the services of `core`. `ToolInterceptor` goes around all of them: it decides what the agent reads when one fails, so a tool only throws the exception.
+A tool is a method with `@McpTool` that calls the services of `core`. `ToolInterceptor` goes around all of them. It decides what the agent reads when one fails, so a tool only throws the exception. It also asks for the permission to write before any tool that is not marked with `readOnlyHint = true`, so a new one only has to have the right mark.
 
 ### In Python
 The `mcp-server/` directory exposes the REST API as tools.
