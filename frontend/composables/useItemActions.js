@@ -73,6 +73,7 @@ export const useItemActions = () => {
     isFavorite,
     toggleFavorite,
     buildItemLink,
+    copyText,
     copyItemLink
   }
 }
