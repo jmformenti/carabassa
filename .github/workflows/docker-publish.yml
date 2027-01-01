@@ -38,7 +38,7 @@ jobs:
       - name: Set version and build backend
         run: |
           mvn -B versions:set-property -Dproperty=revision -DnewVersion=${{ env.VERSION }} -f backend/pom.xml
-          mvn -B install -DskipTests -Dasciidoctor.skip=true --no-transfer-progress -f backend/pom.xml
+          mvn -B install -DskipTests -DskipITs -Dasciidoctor.skip=true --no-transfer-progress -f backend/pom.xml
 
       - name: Set version and build cli
         run: |
