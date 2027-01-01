@@ -57,7 +57,9 @@ import com.jayway.jsonpath.JsonPath;
         "carabassa.auth.jwt.secret=personalTokenITSecretOnlyForTestsThatIsLongEnoughForHmacSha256",
         "spring.datasource.url=jdbc:h2:mem:personaltoken;DB_CLOSE_ON_EXIT=FALSE",
         // with this level, Spring writes every answer in the log
-        "logging.level.org.springframework.web.servlet.mvc.method.annotation.RequestResponseBodyMethodProcessor=TRACE"
+        "logging.level.org.springframework.web.servlet.mvc.method.annotation.RequestResponseBodyMethodProcessor=TRACE",
+        // without a language model, also when the environment has one
+        "carabassa.llm.url="
 })
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)

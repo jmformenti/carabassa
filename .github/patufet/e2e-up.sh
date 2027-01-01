@@ -10,7 +10,7 @@ export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 corepack enable
 
 # run_dev.sh waits only 60 seconds for the backend, so download and build everything first
-mvn -B -q install -DskipTests -Dasciidoctor.skip=true --no-transfer-progress -f backend/pom.xml
+mvn -B -q install -DskipTests -DskipITs -Dasciidoctor.skip=true --no-transfer-progress -f backend/pom.xml
 mvn -B -q install -DskipTests --no-transfer-progress -f cli/pom.xml
 
 ./run_dev.sh --reset

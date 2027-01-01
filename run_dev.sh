@@ -85,7 +85,7 @@ echo "Starting backend..."
 start_detached "${DEV_DIR}/backend.pid" bash -lc "
   set -euo pipefail
   cd \"${ROOT_DIR}/backend\"
-  mvn -pl :carabassa-boot -am -DskipTests install
+  mvn -pl :carabassa-boot -am -DskipTests -DskipITs install
   exec mvn -Dcarabassa.repodir=\"${CARABASSA_REPO_DIR}\" -pl :carabassa-boot -am spring-boot:run
 " > "${backend_log}" 2>&1
 
