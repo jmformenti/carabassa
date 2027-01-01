@@ -115,7 +115,7 @@ public class DatasetFSStorage implements DatasetStorage {
             }
             throw e;
         }
-        writeThumbnail(item);
+        // the thumbnail is made when it is asked for: it is slow, and the service has the dataset locked
     }
 
     @Override

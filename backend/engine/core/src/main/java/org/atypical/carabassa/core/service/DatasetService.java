@@ -16,6 +16,7 @@ import org.springframework.data.domain.Pageable;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.function.Consumer;
 
 public interface DatasetService {
 
@@ -61,6 +62,10 @@ public interface DatasetService {
 
     void reindex(Dataset dataset, Long itemId) throws EntityExistsException, EntityNotFoundException, IOException;
 
-    Dataset update(String originalDatasetName, Dataset dataset) throws IOException;
+    /**
+     * Changes the dataset with its current values. The change receives a copy of them, read after locking it, so that
+     * nothing read before is saved again.
+     */
+    Dataset update(Long datasetId, Consumer<Dataset> change) throws IOException;
 
 }

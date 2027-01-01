@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.atypical.carabassa.core.component.indexer.DatasetIndexer;
 import org.atypical.carabassa.core.component.tagger.Tagger;
 import org.atypical.carabassa.core.configuration.CoreConfiguration;
 import org.atypical.carabassa.core.exception.EntityExistsException;
@@ -32,10 +33,14 @@ import org.atypical.carabassa.core.search.SearchCriteriaParser;
 import org.atypical.carabassa.core.service.DatasetService;
 import org.atypical.carabassa.core.service.TagInfoService;
 import org.atypical.carabassa.indexer.rdbms.configuration.IndexerRdbmsConfiguration;
+import org.atypical.carabassa.indexer.rdbms.entity.DatasetEntity;
+import org.atypical.carabassa.indexer.rdbms.entity.IndexedItemEntity;
 import org.atypical.carabassa.indexer.rdbms.test.configuration.TestConfiguration;
 import org.atypical.carabassa.indexer.rdbms.test.helper.TestHelper;
 import org.atypical.carabassa.storage.fs.component.DatasetFSStorage;
 import org.atypical.carabassa.storage.fs.configuration.StorageFSConfiguration;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -77,6 +82,9 @@ public class DatasetServiceTest {
 
     @Autowired
     private TestEntityManager entityManager;
+
+    @Autowired
+    private DatasetIndexer datasetIndexer;
 
     @Value("${carabassa.repodir}")
     private String repoDir;
@@ -543,6 +551,8 @@ public class DatasetServiceTest {
         assertNotNull(indexedItem);
         Long itemId = indexedItem.getId();
         assertNotNull(itemId);
+        // the thumbnail is made when it is asked for
+        assertNotNull(datasetService.getStoredItemThumbnail(dataset, indexedItem));
 
         // WHEN
         datasetService.deleteItem(dataset, itemId);
@@ -582,6 +592,8 @@ public class DatasetServiceTest {
         assertNotNull(finalIndexedItem);
         Long itemId = finalIndexedItem.getId();
         assertNotNull(itemId);
+        // the thumbnail is made when it is asked for
+        assertNotNull(datasetService.getStoredItemThumbnail(dataset, finalIndexedItem));
 
         // WHEN
         datasetService.deleteItem(dataset, itemId);
@@ -1091,10 +1103,9 @@ public class DatasetServiceTest {
         assertNotNull(dataset.getCreation());
         assertNull(dataset.getModification());
         assertNull(dataset.getDescription());
-        dataset.setDescription(DESC);
 
         // WHEN
-        Dataset updatedDataset = datasetService.update(DATASET_TEST_NAME, dataset);
+        Dataset updatedDataset = datasetService.update(dataset.getId(), changed -> changed.setDescription(DESC));
 
         // required to execute @PreUpdate on Dataset
         entityManager.flush();
@@ -1104,6 +1115,63 @@ public class DatasetServiceTest {
         assertNotNull(updatedDataset.getModification());
         assertNotNull(updatedDataset.getDescription());
         assertEquals(DESC, updatedDataset.getDescription());
+    }
+
+    @Test
+    void updateStartsFromTheCurrentValues() throws EntityNotFoundException, IOException {
+        // GIVEN: renamed after it was read
+        Long datasetId = datasetService.findByName(DATASET_TEST_NAME).getId();
+        datasetService.update(datasetId, changed -> changed.setDescription("old description"));
+        entityManager.flush();
+        List<String> seen = new ArrayList<>();
+        renameInTheDatabase(datasetId, "renamed");
+
+        // WHEN
+        datasetService.update(datasetId, changed -> {
+            seen.add(changed.getName() + " " + changed.getDescription());
+            changed.setDescription("new description");
+        });
+
+        // THEN
+        entityManager.clear();
+        Dataset dataset = datasetService.findById(datasetId);
+        assertEquals(List.of("renamed old description"), seen);
+        assertEquals("renamed", dataset.getName());
+        assertEquals("new description", dataset.getDescription());
+    }
+
+    @Test
+    void lockReadsTheCurrentNameWithoutTheItems() throws IOException, EntityExistsException, EntityNotFoundException {
+        // GIVEN: a dataset with photos, read before it is renamed
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+        addItems(dataset, 2);
+        entityManager.flush();
+        entityManager.clear();
+        datasetService.findById(dataset.getId());
+        renameInTheDatabase(dataset.getId(), "renamed");
+        Statistics statistics = entityManager.getEntityManager().getEntityManagerFactory()
+                .unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        statistics.clear();
+
+        // WHEN
+        Dataset locked;
+        try {
+            locked = datasetIndexer.lock(dataset.getId());
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
+
+        // THEN
+        assertEquals("renamed", locked.getName());
+        assertEquals(0, statistics.getEntityStatistics(IndexedItemEntity.class.getName()).getLoadCount());
+        assertEquals(1, statistics.getEntityStatistics(DatasetEntity.class.getName()).getLoadCount());
+    }
+
+    @Test
+    void lockOfADatasetThatDoesNotExist() {
+        EntityNotFoundException e = assertThrows(EntityNotFoundException.class, () -> datasetIndexer.lock(0L));
+        assertEquals("db.indexer.dataset.id_not_found", e.getMessage());
     }
 
     @Test
@@ -1132,7 +1200,7 @@ public class DatasetServiceTest {
         datasetService.reindex(dataset, indexedItem.getId());
 
         // THEN
-        tags = indexedItem.getTags();
+        tags = datasetService.findItemById(dataset, indexedItem.getId()).getTags();
         assertNotNull(tags);
         assertEquals(86, tags.size());
     }
@@ -1166,8 +1234,7 @@ public class DatasetServiceTest {
         Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
 
         // WHEN
-        dataset.setName(DATASET_TEST_NEW_NAME);
-        datasetService.update(DATASET_TEST_NAME, dataset);
+        datasetService.update(dataset.getId(), changed -> changed.setName(DATASET_TEST_NEW_NAME));
 
         // THEN
         assertNotNull(datasetService.findByName(DATASET_TEST_NEW_NAME));
@@ -1183,7 +1250,10 @@ public class DatasetServiceTest {
         entityManager.clear();
 
         // WHEN & THEN
-        datasetService.update("plain", dataset);
+        datasetService.update(datasetId, changed -> {
+            changed.setName(dataset.getName());
+            changed.setDescription(dataset.getDescription());
+        });
         entityManager.clear();
         Dataset changedDataset = datasetService.findById(datasetId);
         assertEquals("changed", changedDataset.getName());
@@ -1259,6 +1329,12 @@ public class DatasetServiceTest {
         assertNull(persistedTagInfo.getAlias());
         assertEquals(ValueType.DOUBLE, persistedTagInfo.getType());
         assertFalse(persistedTagInfo.getSortable());
+    }
+
+    /** As another transaction would do it, without the session knowing. */
+    private void renameInTheDatabase(Long datasetId, String name) {
+        entityManager.getEntityManager().createNativeQuery("update dataset set name = ?1 where id = ?2")
+                .setParameter(1, name).setParameter(2, datasetId).executeUpdate();
     }
 
     private Dataset plainDataset(Long id, String name) {

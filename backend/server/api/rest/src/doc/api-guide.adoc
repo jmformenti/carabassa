@@ -78,6 +78,9 @@ These are the most common status codes:
 
 |500
 |The server failed. The detail is in its log
+
+|503
+|Another request is changing the same dataset, for longer than the server waits: try again. It can answer the operations that change a dataset or its photos, such as uploading, deleting or reindexing a photo
 |===
 
 [[resources]]

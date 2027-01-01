@@ -11,6 +11,7 @@ import java.util.stream.StreamSupport;
 import org.atypical.carabassa.core.component.indexer.DatasetIndexer;
 import org.atypical.carabassa.core.component.tagger.Tagger;
 import org.atypical.carabassa.core.component.util.LocalizedMessage;
+import org.atypical.carabassa.core.exception.DatasetBusyException;
 import org.atypical.carabassa.core.exception.EntityExistsException;
 import org.atypical.carabassa.core.exception.EntityNotFoundException;
 import org.atypical.carabassa.core.model.Dataset;
@@ -35,6 +36,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.Assert;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.LockTimeoutException;
+import jakarta.persistence.PessimisticLockException;
 import jakarta.persistence.PersistenceContext;
 
 /**
@@ -46,6 +50,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
 
     private static final String DATASET_ID_NOT_FOUND_MESSAGE_KEY = "db.indexer.dataset.id_not_found";
     private static final String DATASET_NAME_NOT_FOUND_MESSAGE_KEY = "db.indexer.dataset.name_not_found";
+    private static final String DATASET_BUSY_MESSAGE_KEY = "db.indexer.dataset.busy";
     private static final String DATASET_EXISTS_MESSAGE_KEY = "db.indexer.dataset.exists";
     private static final String ITEM_ID_NOT_FOUND_MESSAGE_KEY = "db.indexer.dataset.item.id_not_found";
     private static final String ITEM_HASH_NOT_FOUND_MESSAGE_KEY = "db.indexer.dataset.item.hash_not_found";
@@ -198,6 +203,21 @@ public class DatasetDbIndexer implements DatasetIndexer {
         // the query has its own order and fails with any other
         Pageable unsortedPageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
         return indexedItemRepository.findDistinctTagValuesByName(dataset.getId(), tagName, unsortedPageable);
+    }
+
+    @Override
+    public Dataset lock(Long datasetId) {
+        // the session may already have it, with the name that it had then, and locking it would not read it again
+        em.detach(findEntityById(datasetId));
+        try {
+            DatasetEntity entity = em.find(DatasetEntity.class, datasetId, LockModeType.PESSIMISTIC_WRITE);
+            if (entity == null) {
+                throw new EntityNotFoundException(localizedMessage.getText(DATASET_ID_NOT_FOUND_MESSAGE_KEY, datasetId));
+            }
+            return entity;
+        } catch (LockTimeoutException | PessimisticLockException e) {
+            throw new DatasetBusyException(localizedMessage.getText(DATASET_BUSY_MESSAGE_KEY), e);
+        }
     }
 
     @Override

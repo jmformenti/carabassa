@@ -1,6 +1,8 @@
 package org.atypical.carabassa.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,8 +12,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
+import org.atypical.carabassa.core.component.indexer.DatasetIndexer;
 import org.atypical.carabassa.core.service.DatasetService;
 import org.atypical.carabassa.core.service.TagInfoService;
 import org.atypical.carabassa.security.service.JwtService;
@@ -27,6 +33,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.jayway.jsonpath.JsonPath;
@@ -50,6 +57,9 @@ public class McpWriteToolsIT {
 
     @Autowired
     private DatasetService datasetService;
+
+    @MockitoSpyBean
+    private DatasetIndexer datasetIndexer;
 
     @Autowired
     private TagInfoService tagInfoService;
@@ -122,6 +132,25 @@ public class McpWriteToolsIT {
         assertThat(this.<Map<String, Object>>api("/dataset/" + datasetId, "$"))
                 .containsEntry("name", name).containsEntry("description", description);
         // the files moved with it
+        mvc.perform(get("/api/dataset/{datasetId}/item/{itemId}/content", datasetId, itemId)
+                .header(HttpHeaders.AUTHORIZATION, session)).andExpect(status().isOk());
+    }
+
+    @Test
+    public void datasetRenamedWhileTheAgentChangesItsDescription() throws Exception {
+        // just before the tool locks it: until then, nothing that it has read is kept
+        AtomicBoolean armed = new AtomicBoolean(true);
+        doAnswer(invocation -> {
+            if (armed.getAndSet(false)) {
+                meanwhile(() -> change("/dataset/" + datasetId, "{\"name\":\"trips\",\"description\":\"Holidays\"}"));
+            }
+            return invocation.callRealMethod();
+        }).when(datasetIndexer).lock(anyLong());
+
+        assertThat(call("update_dataset", "<dataset>,\"description\":\"Summer\"")).isEqualTo(DONE);
+
+        assertThat(this.<Map<String, Object>>api("/dataset/" + datasetId, "$"))
+                .containsEntry("name", "trips").containsEntry("description", "Summer");
         mvc.perform(get("/api/dataset/{datasetId}/item/{itemId}/content", datasetId, itemId)
                 .header(HttpHeaders.AUTHORIZATION, session)).andExpect(status().isOk());
     }
@@ -290,6 +319,28 @@ public class McpWriteToolsIT {
     private static String read(MockMvc mvc, String authorization, String path) throws Exception {
         return mvc.perform(get("/api" + path).header(HttpHeaders.AUTHORIZATION, authorization))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    /** Another request, in another thread, that ends before this one goes on. */
+    private void meanwhile(Action action) throws Exception {
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        Thread thread = new Thread(() -> {
+            try {
+                action.run();
+            } catch (Exception | AssertionError e) {
+                failure.set(e);
+            }
+        });
+        thread.start();
+        thread.join(TimeUnit.MINUTES.toMillis(1));
+        if (failure.get() != null) {
+            throw new IllegalStateException(failure.get());
+        }
+    }
+
+    @FunctionalInterface
+    private interface Action {
+        void run() throws Exception;
     }
 
     private <T> T api(String path, String expression) throws Exception {
