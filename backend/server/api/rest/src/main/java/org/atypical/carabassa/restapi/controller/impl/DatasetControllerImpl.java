@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import org.apache.commons.io.FileUtils;
+import org.atypical.carabassa.core.exception.EntityNotFoundException;
 import org.atypical.carabassa.core.model.Dataset;
 import org.atypical.carabassa.core.model.IndexedItem;
 import org.atypical.carabassa.core.model.ItemTagInfo;
@@ -28,6 +29,8 @@ import org.atypical.carabassa.restapi.representation.model.IdRepresentation;
 import org.atypical.carabassa.restapi.representation.model.ItemRepresentation;
 import org.atypical.carabassa.restapi.representation.model.ItemTagEntityRepresentation;
 import org.atypical.carabassa.restapi.representation.model.TagEditableRepresentation;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
@@ -45,6 +48,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Component
 public class DatasetControllerImpl implements DatasetController {
+
+    private static final Logger logger = LoggerFactory.getLogger(DatasetControllerImpl.class);
 
     private static final String TEMP_FILE_PREFIX = "item";
 
@@ -104,10 +109,11 @@ public class DatasetControllerImpl implements DatasetController {
 
     @Override
     public void update(Long datasetId, DatasetEditableRepresentation datasetRepresentation) throws IOException {
-        String originalDatasetName = datasetService.findById(datasetId).getName();
-        Dataset dataset = datasetMapper.toEntity(datasetRepresentation);
-        dataset.setId(datasetId);
-        datasetService.update(originalDatasetName, dataset);
+        Dataset changed = datasetMapper.toEntity(datasetRepresentation);
+        datasetService.update(datasetId, dataset -> {
+            dataset.setName(changed.getName());
+            dataset.setDescription(changed.getDescription());
+        });
     }
 
     @Override
@@ -198,9 +204,22 @@ public class DatasetControllerImpl implements DatasetController {
             file.transferTo(tempFile);
             IndexedItem indexedItem = datasetService.addItem(dataset, type, file.getOriginalFilename(),
                     new FileSystemResource(tempFile));
+            writeThumbnail(dataset, indexedItem);
             return new IdRepresentation(indexedItem.getId());
         } finally {
             FileUtils.deleteQuietly(tempFile);
+        }
+    }
+
+    /**
+     * After the transaction, because it is slow and the dataset is locked until its end. The photo is already saved, and
+     * its thumbnail is made the first time that it is asked for.
+     */
+    private void writeThumbnail(Dataset dataset, IndexedItem indexedItem) {
+        try {
+            datasetService.getStoredItemThumbnail(dataset, indexedItem);
+        } catch (IOException | EntityNotFoundException e) {
+            logger.warn("No thumbnail for the new item {} yet: {}", indexedItem.getId(), e.toString());
         }
     }
 

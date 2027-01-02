@@ -2,6 +2,7 @@ package org.atypical.carabassa.mcp.tool;
 
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
+import org.atypical.carabassa.core.exception.DatasetBusyException;
 import org.atypical.carabassa.core.exception.EntityExistsException;
 import org.atypical.carabassa.core.exception.EntityNotFoundException;
 import org.atypical.carabassa.core.exception.OperationNotAllowedException;
@@ -30,7 +31,7 @@ public class ToolInterceptor implements MethodInterceptor {
         try {
             return invocation.proceed();
         } catch (EntityNotFoundException | EntityExistsException | OperationNotAllowedException
-                | IllegalArgumentException e) {
+                | DatasetBusyException | IllegalArgumentException e) {
             throw new ToolException(e.getMessage());
         } catch (InvalidDataAccessApiUsageException e) {
             boolean ours = e.getCause() instanceof IllegalArgumentException cause && cause.getCause() == null;

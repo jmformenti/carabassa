@@ -16,6 +16,7 @@ import org.atypical.carabassa.core.model.StoredItem;
 import org.atypical.carabassa.core.model.StoredItemThumbnail;
 import org.atypical.carabassa.core.model.Tag;
 import org.atypical.carabassa.core.model.enums.ItemType;
+import org.atypical.carabassa.core.model.impl.DatasetImpl;
 import org.atypical.carabassa.core.model.impl.IndexedItemImpl;
 import org.atypical.carabassa.core.model.impl.SearchCriteriaImpl;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,10 +30,14 @@ import org.springframework.util.Assert;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * What writes does it in one transaction, with the database first and the files after: a change in the database can be
  * undone, but a file that has been moved cannot.
+ * <p>
+ * What changes the files of a dataset locks it first, and takes its name from there: the one that comes from outside
+ * may be old, and the folder is found by the name.
  */
 @Service
 public class DatasetServiceImpl implements org.atypical.carabassa.core.service.DatasetService {
@@ -64,12 +69,14 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
     @Transactional(rollbackFor = Exception.class)
     public IndexedItem addItem(Dataset dataset, ItemType type, String originalFilename, Resource inputItem)
             throws IOException, EntityExistsException {
+        // reading the file is slow, and does not need the lock
         IndexedItem newItem = itemMetadataReader.read(type, originalFilename, inputItem);
+        Dataset lockedDataset = datasetIndexer.lock(dataset.getId());
         // a photo can only be in one dataset
         if (datasetIndexer.existsItem(newItem.getHash())) {
             throw new EntityExistsException(localizedMessage.getText(ITEM_EXISTS_MESSAGE_KEY, newItem.getHash()));
         }
-        IndexedItem item = datasetIndexer.addItem(dataset, newItem);
+        IndexedItem item = datasetIndexer.addItem(lockedDataset, newItem);
         datasetStorage.addItem(item, inputItem);
         return item;
     }
@@ -100,8 +107,9 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Dataset dataset) throws IOException {
-        datasetIndexer.delete(dataset);
-        datasetStorage.delete(dataset);
+        Dataset lockedDataset = datasetIndexer.lock(dataset.getId());
+        datasetIndexer.delete(lockedDataset);
+        datasetStorage.delete(lockedDataset);
     }
 
     @Override
@@ -114,8 +122,9 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteItem(Dataset dataset, Long itemId) throws EntityNotFoundException, IOException {
-        IndexedItem item = datasetIndexer.findItemById(dataset, itemId);
-        datasetIndexer.deleteItem(dataset, item);
+        Dataset lockedDataset = datasetIndexer.lock(dataset.getId());
+        IndexedItem item = datasetIndexer.findItemById(lockedDataset, itemId);
+        datasetIndexer.deleteItem(lockedDataset, item);
         datasetStorage.deleteItem(item);
     }
 
@@ -190,17 +199,26 @@ public class DatasetServiceImpl implements org.atypical.carabassa.core.service.D
     @Transactional(rollbackFor = Exception.class)
     public void reindex(Dataset dataset, Long itemId)
             throws EntityExistsException, EntityNotFoundException, IOException {
-        IndexedItem item = new IndexedItemImpl(datasetIndexer.findItemById(dataset, itemId));
+        // the file is read with the lock, so that it does not move meanwhile
+        Dataset lockedDataset = datasetIndexer.lock(dataset.getId());
+        IndexedItem item = new IndexedItemImpl(datasetIndexer.findItemById(lockedDataset, itemId));
         StoredItem storedItem = datasetStorage.getItem(item);
         IndexedItem metadata = itemMetadataReader.read(item.getType(), item.getFilename(), storedItem.getResource());
-        IndexedItem updatedItem = datasetIndexer.updateItemMetadata(dataset, itemId, metadata);
+        IndexedItem updatedItem = datasetIndexer.updateItemMetadata(lockedDataset, itemId, metadata);
         datasetStorage.reindex(updatedItem, item);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Dataset update(String originalDatasetName, Dataset dataset) throws IOException {
-        if (!dataset.getName().equals(originalDatasetName)) {
+    public Dataset update(Long datasetId, Consumer<Dataset> change) throws IOException {
+        Dataset current = datasetIndexer.lock(datasetId);
+        // the entity changes later
+        String originalDatasetName = current.getName();
+        Dataset dataset = new DatasetImpl(originalDatasetName);
+        dataset.setId(datasetId);
+        dataset.setDescription(current.getDescription());
+        change.accept(dataset);
+        if (!originalDatasetName.equals(dataset.getName())) {
             checkDatasetName(dataset.getName());
         }
         Dataset updatedDataset = datasetIndexer.update(dataset);

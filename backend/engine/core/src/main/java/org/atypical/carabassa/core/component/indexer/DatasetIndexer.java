@@ -1,5 +1,6 @@
 package org.atypical.carabassa.core.component.indexer;
 
+import org.atypical.carabassa.core.exception.DatasetBusyException;
 import org.atypical.carabassa.core.exception.EntityExistsException;
 import org.atypical.carabassa.core.exception.EntityNotFoundException;
 import org.atypical.carabassa.core.model.Dataset;
@@ -52,6 +53,14 @@ public interface DatasetIndexer {
     Page<ItemTagInfo> findItemTagsByName(Dataset dataset, String tagName, Pageable pageable);
 
     Page<String> findDistinctTagValuesByName(Dataset dataset, String tagName, Pageable pageable);
+
+    /**
+     * Locks the dataset until the end of the transaction, and reads it again, so that its name is the current one. It does
+     * not read its items.
+     *
+     * @throws DatasetBusyException when another transaction has it locked for longer than the database waits
+     */
+    Dataset lock(Long datasetId) throws EntityNotFoundException, DatasetBusyException;
 
     Dataset update(Dataset dataset);
 

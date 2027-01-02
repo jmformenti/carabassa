@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.atypical.carabassa.core.exception.DatasetBusyException;
 import org.atypical.carabassa.core.exception.EntityExistsException;
 import org.atypical.carabassa.core.exception.EntityNotFoundException;
 import org.atypical.carabassa.core.exception.OperationNotAllowedException;
@@ -50,6 +51,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler({ EntityExistsException.class, OperationNotAllowedException.class })
     public ResponseEntity<Object> handleConflict(RuntimeException ex, WebRequest request) {
         return answer(ex, HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    /** Not 409: the web takes a 409 of an upload as a photo that is already there. */
+    @ExceptionHandler(DatasetBusyException.class)
+    public ResponseEntity<Object> handleBusy(DatasetBusyException ex, WebRequest request) {
+        return answer(ex, HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

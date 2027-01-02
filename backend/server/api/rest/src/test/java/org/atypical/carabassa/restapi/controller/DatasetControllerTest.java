@@ -9,6 +9,7 @@ import org.atypical.carabassa.core.model.StoredItemThumbnail;
 import org.atypical.carabassa.core.model.Tag;
 import org.atypical.carabassa.core.model.TagInfo;
 import org.atypical.carabassa.core.model.enums.ItemType;
+import org.atypical.carabassa.core.exception.DatasetBusyException;
 import org.atypical.carabassa.core.model.impl.DatasetImpl;
 import org.atypical.carabassa.core.model.impl.ItemTagInfoImpl;
 import org.atypical.carabassa.core.model.impl.StoredItemImpl;
@@ -59,7 +60,11 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
@@ -271,9 +276,15 @@ public class DatasetControllerTest extends DatasetControllerHelper {
                 String json = objectMapper
                                 .writeValueAsString(new DatasetEditableRepresentation(DATASET_NAME, "description"));
 
-                when(datasetService.findById(DATASET_ID)).thenReturn(dataset);
-                when(datasetMapper.toEntity(isA(DatasetEditableRepresentation.class))).thenReturn(dataset);
-                when(datasetService.update(DATASET_NAME, dataset)).thenReturn(dataset);
+                Dataset changed = new DatasetImpl(DATASET_NAME);
+                changed.setDescription("description");
+                when(datasetMapper.toEntity(isA(DatasetEditableRepresentation.class))).thenReturn(changed);
+                Dataset current = new DatasetImpl("current");
+                current.setDescription("current description");
+                when(datasetService.update(eq(DATASET_ID), any())).thenAnswer(invocation -> {
+                        invocation.<Consumer<Dataset>>getArgument(1).accept(current);
+                        return current;
+                });
 
                 mvc.perform(put("/api/dataset/{datasetId}", DATASET_ID) //
                                 .contentType(MediaType.APPLICATION_JSON).content(json)) //
@@ -282,6 +293,22 @@ public class DatasetControllerTest extends DatasetControllerHelper {
                                                 pathParameters(parameterWithName("datasetId")
                                                                 .description("Dataset identifier")),
                                                 requestFields(datasetEditableDescriptor)));
+
+                // the name and the description, on the values that the service has read
+                assertEquals(DATASET_NAME, current.getName());
+                assertEquals("description", current.getDescription());
+        }
+
+        @Test
+        public void busyDatasetCanBeTriedAgain() throws Exception {
+                when(datasetMapper.toEntity(isA(DatasetEditableRepresentation.class))).thenReturn(dataset);
+                when(datasetService.update(eq(DATASET_ID), any()))
+                                .thenThrow(new DatasetBusyException("The dataset is being changed. Try again", null));
+
+                mvc.perform(put("/api/dataset/{datasetId}", DATASET_ID) //
+                                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"trips\"}")) //
+                                .andExpect(status().isServiceUnavailable()) //
+                                .andExpect(jsonPath("$.message").value("The dataset is being changed. Try again"));
         }
 
         @Test

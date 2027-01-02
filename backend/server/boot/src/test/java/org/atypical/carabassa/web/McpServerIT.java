@@ -23,6 +23,7 @@ import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
 
+import org.atypical.carabassa.core.exception.DatasetBusyException;
 import org.atypical.carabassa.core.exception.EntityExistsException;
 import org.atypical.carabassa.core.exception.OperationNotAllowedException;
 import org.atypical.carabassa.core.model.Dataset;
@@ -281,6 +282,8 @@ public class McpServerIT {
         return Stream.of(
                 arguments(new EntityExistsException("Dataset photos already exists"), "Dataset photos already exists"),
                 arguments(new OperationNotAllowedException("It cannot be changed"), "It cannot be changed"),
+                arguments(new DatasetBusyException("The dataset is being changed. Try again", null),
+                        "The dataset is being changed. Try again"),
                 arguments(new InvalidDataAccessApiUsageException("detail", new IllegalArgumentException("Wrong value")),
                         "Wrong value"),
                 arguments(new InvalidDataAccessApiUsageException("detail",

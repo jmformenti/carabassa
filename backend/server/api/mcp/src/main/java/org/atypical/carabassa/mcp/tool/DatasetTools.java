@@ -60,12 +60,14 @@ public class DatasetTools {
             @McpToolParam(required = false, description = "New dataset name.") String name,
             @McpToolParam(required = false, description = "New description. An empty one removes it.") String description)
             throws IOException {
-        Dataset current = datasetService.findById(datasetId);
-        String currentName = current.getName();
-        Dataset changed = toDataset(name == null ? currentName : name,
-                description == null ? current.getDescription() : StringUtils.trimToNull(description));
-        changed.setId(datasetId);
-        datasetService.update(currentName, changed);
+        datasetService.update(datasetId, dataset -> {
+            if (name != null) {
+                dataset.setName(name);
+            }
+            if (description != null) {
+                dataset.setDescription(StringUtils.trimToNull(description));
+            }
+        });
     }
 
     @McpTool(name = "delete_dataset", description = "Delete a dataset and all its items.",
