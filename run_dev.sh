@@ -153,8 +153,12 @@ if [[ "${RESET_DB}" == "true" ]]; then
     export CARABASSA_API_URL="${CARABASSA_API_URL}"
     
     mvn spring-boot:run -Dspring-boot.run.arguments="create --dataset=test"
-    mvn spring-boot:run -Dspring-boot.run.arguments="upload --dataset=test --path=../backend/engine/indexer/rdbms/src/test/resources/images"
-    mvn spring-boot:run -Dspring-boot.run.arguments="upload --dataset=test --path=../backend/engine/indexer/rdbms/src/test/resources/videos"
+    # without the image that is not valid on purpose: the CLI ends with an error when one fails, and that stops this script
+    samples="$(mktemp -d)"
+    trap 'rm -rf "${samples}"' EXIT
+    cp -r ../backend/engine/indexer/rdbms/src/test/resources/{images,videos} "${samples}"
+    rm "${samples}/images/IMG_INVALID.jpg"
+    mvn spring-boot:run -Dspring-boot.run.arguments="upload --dataset=test --path=${samples}"
   )
 
   echo "API Token: ${TOKEN}"
