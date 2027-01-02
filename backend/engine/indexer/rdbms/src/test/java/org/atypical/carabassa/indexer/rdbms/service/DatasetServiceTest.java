@@ -3,6 +3,8 @@ package org.atypical.carabassa.indexer.rdbms.service;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -88,6 +90,9 @@ public class DatasetServiceTest {
 
     @Value("${carabassa.repodir}")
     private String repoDir;
+
+    @Value("${carabassa.default-tz}")
+    private String defaultTimeZone;
 
     @BeforeEach
     void setUp() throws EntityExistsException, IOException {
@@ -203,7 +208,8 @@ public class DatasetServiceTest {
         assertNotNull(indexedItem);
         assertNotNull(indexedItem.getCreation());
         assertNull(indexedItem.getModification());
-        TestHelper.assertDateInUTC("2020-08-07T19:01:02", indexedItem.getArchiveTimeAsZoned("UTC"));
+        // the name has the local time of the phone, as the date that the camera writes
+        TestHelper.assertDateInUTC("2020-08-07T17:01:02", indexedItem.getArchiveTimeAsZoned("UTC"));
         assertTrue(indexedItem.isArchived());
         assertEquals("jpg", indexedItem.getFormat());
         assertEquals(FILENAME, indexedItem.getFilename());
@@ -961,6 +967,42 @@ public class DatasetServiceTest {
 
         // THEN
         assertEquals(expectedItems, indexedItems.getContent().stream()
+                .map(item -> String.valueOf(ids.indexOf(item.getId()) + 1)).collect(Collectors.joining(" ")));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            // search | expected items, which are in the order of DATES
+            "on:2020-08-14 | 1",
+            "on:2020-08-15 | 2 3",
+            "on:2020-08-16 | ",
+            "from:2020-08-15 | 2 3 4 5",
+            "to:2020-08-14 | 1",
+            "from:2020-08-15 to:2020-12-30 | 2 3",
+            "on:2020-12 | 4",
+            "on:2021-01 | 5",
+            "on:2020 | 1 2 3 4",
+            "from:2021 | 5",
+            "to:2020 | 1 2 3 4" })
+    void findItemsSearchDays(String search, String expectedItems)
+            throws EntityNotFoundException, IOException, EntityExistsException {
+        // GIVEN: photos near midnight, where the day is another one in UTC
+        final List<String> DATES = List.of("2020-08-14T23:30", "2020-08-15T00:30", "2020-08-15T23:30",
+                "2020-12-31T23:30", "2021-01-01T00:30");
+        Dataset dataset = datasetService.findByName(DATASET_TEST_NAME);
+        List<Long> ids = addItems(dataset, DATES.size());
+        for (int i = 0; i < DATES.size(); i++) {
+            entityManager.find(IndexedItemEntity.class, ids.get(i))
+                    .setArchiveTime(LocalDateTime.parse(DATES.get(i)).atZone(ZoneId.of(defaultTimeZone)).toInstant());
+        }
+        entityManager.flush();
+
+        // WHEN
+        Page<IndexedItem> indexedItems = datasetService.findItems(dataset, SearchCriteriaParser.parse(search),
+                PageRequest.of(0, 10, Sort.by("id")));
+
+        // THEN
+        assertEquals(expectedItems == null ? "" : expectedItems, indexedItems.getContent().stream()
                 .map(item -> String.valueOf(ids.indexOf(item.getId()) + 1)).collect(Collectors.joining(" ")));
     }
 

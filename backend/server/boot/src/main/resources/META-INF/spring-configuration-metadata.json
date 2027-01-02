@@ -18,7 +18,7 @@
     {
       "name": "carabassa.default-tz",
       "type": "java.lang.String",
-      "description": "Default timezone when photos it doesn't include TZ"
+      "description": "Time zone of the photos that do not say theirs, and of the days in the searches"
     }
   ]
 }

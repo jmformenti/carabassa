@@ -11,7 +11,8 @@ import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.Instant;
-import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -93,19 +94,29 @@ class SearchCriteriaParserTest {
     void testPeriodTypes() {
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
 
-        Instant instant = LocalDateTime.of(2005, 1, 1, 11, 11).toInstant(ZoneOffset.UTC);
+        LocalDate date = LocalDate.of(2005, 1, 1);
 
-        Pair<Instant, Instant> period = PeriodType.DAY.getPeriodDates(instant);
+        Pair<Instant, Instant> period = PeriodType.DAY.getPeriodDates(date, ZoneOffset.UTC);
         assertEquals("2005-01-01 00:00:00", formatter.format(period.getFirst()));
         assertEquals("2005-01-01 23:59:59", formatter.format(period.getSecond()));
 
-        period = PeriodType.MONTH.getPeriodDates(instant);
+        period = PeriodType.MONTH.getPeriodDates(date, ZoneOffset.UTC);
         assertEquals("2005-01-01 00:00:00", formatter.format(period.getFirst()));
         assertEquals("2005-01-31 23:59:59", formatter.format(period.getSecond()));
 
-        period = PeriodType.YEAR.getPeriodDates(instant);
+        period = PeriodType.YEAR.getPeriodDates(date, ZoneOffset.UTC);
         assertEquals("2005-01-01 00:00:00", formatter.format(period.getFirst()));
         assertEquals("2005-12-31 23:59:59", formatter.format(period.getSecond()));
+    }
+
+    @Test
+    void testPeriodTypesInAnotherTimeZone() {
+        // the clocks go forward that day, so it only has 23 hours
+        Pair<Instant, Instant> period = PeriodType.DAY.getPeriodDates(LocalDate.of(2005, 3, 27),
+                ZoneId.of("Europe/Andorra"));
+
+        assertEquals(Instant.parse("2005-03-26T23:00:00Z"), period.getFirst());
+        assertEquals(Instant.parse("2005-03-27T21:59:59Z"), period.getSecond());
     }
 
 }

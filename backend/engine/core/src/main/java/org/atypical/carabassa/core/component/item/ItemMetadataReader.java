@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
@@ -19,6 +19,7 @@ import org.atypical.carabassa.core.model.Tag;
 import org.atypical.carabassa.core.model.enums.ItemType;
 import org.atypical.carabassa.core.model.impl.IndexedItemImpl;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 import org.springframework.util.Assert;
@@ -45,6 +46,9 @@ public class ItemMetadataReader {
 
     @Autowired
     private LocalizedMessage localizedMessage;
+
+    @Value("${carabassa.default-tz}")
+    private ZoneId defaultTimeZone;
 
     /** The item is not saved: it has no id and no dataset. */
     public IndexedItem read(ItemType type, String originalFilename, Resource inputItem) throws IOException {
@@ -87,7 +91,7 @@ public class ItemMetadataReader {
             return null;
         }
         try {
-            return LocalDateTime.parse(matcher.group(), DATE_IN_FILENAME_FORMAT).toInstant(ZoneOffset.UTC);
+            return LocalDateTime.parse(matcher.group(), DATE_IN_FILENAME_FORMAT).atZone(defaultTimeZone).toInstant();
         } catch (DateTimeParseException e) {
             return null;
         }
