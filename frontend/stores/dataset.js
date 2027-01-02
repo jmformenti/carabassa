@@ -23,6 +23,12 @@ export const useDatasetStore = defineStore('dataset', {
       const items = this.listState.items.filter(item => item.id !== id)
       const totalItems = this.listState.totalItems - (this.listState.items.length - items.length)
       this.setListState({ items, totalItems })
+    },
+    // The list of favorites has to be loaded again: now it has one more, or one less
+    setListItemFavorite(id, favorite) {
+      if (this.listState.isFavorites) this.setListState({ items: [] })
+      const item = this.listState.items.find(item => item.id === id)
+      if (item) item.favorite = favorite
     }
   }
 });

@@ -14,6 +14,8 @@ const TAG_INFOS = [
   { tagName: 'race.km', alias: 'km', type: 'LONG', description: 'Kilometres run' }
 ]
 
+const PAGE_SIZE = 24
+
 const makeItem = (tags = []) => ({
   id: 6,
   datasetId: DATASET.id,
@@ -49,7 +51,7 @@ describe('Item detail page', () => {
     return getItem
   }
 
-  const infoRows = () => wrapper.findAll('.info-list .v-list-item').map(row => row.text().trim())
+  const infoRows = () => wrapper.findAll('.info-list dd').map(row => row.text().trim())
   const tagChips = () => wrapper.findAll('.v-chip').map(chip => chip.text().trim())
 
   const activeDialog = () => [...document.querySelectorAll('.v-dialog.v-overlay--active')].pop()
@@ -79,6 +81,13 @@ describe('Item detail page', () => {
   const openAddTagDialog = async () => {
     await wrapper.find('.mdi-plus').trigger('click')
     await vi.waitFor(() => expect(activeDialog()?.textContent).toContain('Add Tag'))
+  }
+
+  const currentPath = () => useRouter().currentRoute.value.path
+  // The router of the tests has no history: this is the page that the user came from
+  const comeFrom = (path) => {
+    vi.spyOn(useRouter().options.history, 'state', 'get').mockReturnValue({ back: path })
+    return vi.spyOn(useRouter(), 'back').mockImplementation(() => {})
   }
 
   const notification = () => document.querySelector('#awn-toast-container')?.textContent ?? ''
@@ -382,13 +391,18 @@ describe('Item detail page', () => {
     const liftedFinger = (x, y) => ({ touches: [], changedTouches: [mouse(x, y)] })
     const boxText = () => activeDialog()?.textContent.replace(/\s+/g, ' ')
 
+    const withMouse = [['mousedown', mouse(110, 60)], ['mousemove', mouse(200, 90)], ['mouseup', mouse(210, 110)]]
+    const withFinger = [['touchstart', finger(110, 60)], ['touchmove', finger(200, 90)], ['touchend', liftedFinger(210, 110)]]
+    const tagRegionButton = () => wrapper.findAll('.v-btn').find(button => button.text() === 'Tag a region')
+
     it.each([
-      ['mouse', ['mousedown', mouse(110, 60)], ['mousemove', mouse(200, 90)], ['mouseup', mouse(210, 110)]],
-      ['a finger', ['touchstart', finger(110, 60)], ['touchmove', finger(200, 90)], ['touchend', liftedFinger(210, 110)]]
-    ])('opens the dialog with the box drawn with %s, in pixels of the photo, and sends it', async (_, ...events) => {
+      ['the mouse', () => {}, withMouse],
+      ['a finger, after saying that it will draw', () => tagRegionButton().trigger('click'), withFinger]
+    ])('opens the dialog with the box drawn with %s, in pixels of the photo, and sends it', async (_, prepare, events) => {
       await mountWithItem()
       const addItemTag = vi.spyOn(carabassa, 'addItemTag').mockResolvedValue({ id: 14 })
       const photo = await showPhoto()
+      await prepare()
 
       for (const [name, position] of events) await photo.trigger(name, position)
 
@@ -400,6 +414,28 @@ describe('Item detail page', () => {
       expect(addItemTag.mock.calls[0][1]).toEqual({
         name: 'dog', value: 'Bruna', type: 'STRING', boundingBox: { minX: 1000, minY: 500, width: 1000, height: 500 }
       })
+    })
+
+    it('lets a finger over the photo move the page, before and after drawing a box', async () => {
+      await mountWithItem()
+      const photo = await showPhoto()
+      const movesThePage = () => {
+        const touch = new Event('touchstart', { bubbles: true, cancelable: true })
+        touch.touches = finger(110, 60).touches
+        photo.element.dispatchEvent(touch)
+        return !touch.defaultPrevented
+      }
+      const stroke = async () => { for (const [name, position] of withFinger) await photo.trigger(name, position) }
+
+      await stroke()
+      expect(activeDialog()).toBeUndefined()
+      expect(movesThePage()).toBe(true)
+
+      await tagRegionButton().trigger('click')
+      expect(movesThePage()).toBe(false)
+      await stroke()
+      await vi.waitFor(() => expect(activeDialog()).toBeTruthy())
+      expect(movesThePage()).toBe(true)
     })
 
     it('draws in any direction and stops at the edge of the photo', async () => {
@@ -433,7 +469,7 @@ describe('Item detail page', () => {
 
       activeDialog().querySelector('.mdi-delete').closest('button').click()
 
-      await vi.waitFor(() => expect(boxText()).toContain('Draw on the image to select a region (optional)'))
+      await vi.waitFor(() => expect(boxText()).toContain('The whole photo'))
       await typeInto('Name', 'dog')
       await typeInto('Value', 'Bruna')
       dialogButton('Save').click()
@@ -452,7 +488,7 @@ describe('Item detail page', () => {
       await vi.waitFor(() => expect(activeDialog()).toBeUndefined())
       await openAddTagDialog()
 
-      expect(boxText()).toContain('Draw on the image to select a region (optional)')
+      expect(boxText()).toContain('The whole photo')
     })
 
     it('shows the boxes of the tags with their value once the photo is loaded', async () => {
@@ -553,6 +589,146 @@ describe('Item detail page', () => {
     })
   })
 
+  describe('going back', () => {
+    it('goes to the page that the user came from', async () => {
+      const back = comeFrom('/favorites')
+      await mountWithItem()
+
+      await wrapper.find('.back-btn').trigger('click')
+
+      expect(back).toHaveBeenCalledTimes(1)
+      expect(currentPath()).toBe(ROUTE)
+    })
+
+    it('goes to the list of the dataset when the item was opened with a link', async () => {
+      const back = comeFrom(null)
+      await mountWithItem()
+
+      await wrapper.find('.back-btn').trigger('click')
+
+      await vi.waitFor(() => expect(currentPath()).toBe(`/dataset/${DATASET.name}`))
+      expect(back).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('the items before and after it', () => {
+    const named = (id) => ({ ...makeItem(), id, filename: `photo-${id}.jpg` })
+    const button = (name) => wrapper.find(`.item-header .v-btn[aria-label="${name}"]`)
+    const shownName = () => wrapper.find('h2').text()
+    const pressKey = (key, options) => window.dispatchEvent(new KeyboardEvent('keydown', { key, ...options }))
+
+    const openFromTheList = async (ids, totalItems = ids.length) => {
+      useDatasetStore().setListState({
+        datasetName: DATASET.name,
+        searchString: 'km:42',
+        sort: 'size,asc',
+        items: ids.map(named),
+        totalItems,
+        searched: true
+      })
+      vi.spyOn(carabassa, 'getItem').mockImplementation(async ({ id }) => named(Number(id)))
+      await mountPage()
+      await vi.waitFor(() => expect(shownName()).toBe('photo-6.jpg'))
+    }
+
+    it('are opened with the buttons, and going back still goes to the list', async () => {
+      await openFromTheList([5, 6, 7])
+      const push = vi.spyOn(useRouter(), 'push')
+      expect(wrapper.find('.item-header').text()).toContain('2 of 3')
+
+      await button('Next').trigger('click')
+      await vi.waitFor(() => expect(shownName()).toBe('photo-7.jpg'))
+      expect(currentPath()).toBe(`/dataset/${DATASET.name}/item/7`)
+      expect(wrapper.find('.item-header').text()).toContain('3 of 3')
+      expect(button('Next').attributes('disabled')).toBeDefined()
+
+      await button('Previous').trigger('click')
+      await vi.waitFor(() => expect(shownName()).toBe('photo-6.jpg'))
+      await button('Previous').trigger('click')
+      await vi.waitFor(() => expect(shownName()).toBe('photo-5.jpg'))
+      expect(button('Previous').attributes('disabled')).toBeDefined()
+      expect(push).not.toHaveBeenCalled()
+    })
+
+    it('are opened with the arrow keys, but not while writing nor with the ones of the browser', async () => {
+      await openFromTheList([5, 6, 7])
+
+      pressKey('ArrowLeft', { altKey: true })
+      await openAddTagDialog()
+      dialogInput('Value').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+      await flushPromises()
+      expect(currentPath()).toBe(ROUTE)
+      dialogButton('Cancel').click()
+      await vi.waitFor(() => expect(activeDialog()).toBeUndefined())
+
+      pressKey('ArrowRight')
+      await vi.waitFor(() => expect(shownName()).toBe('photo-7.jpg'))
+      pressKey('ArrowLeft')
+      await vi.waitFor(() => expect(shownName()).toBe('photo-6.jpg'))
+    })
+
+    it('are loaded, with the search and the order of the list, when it has more', async () => {
+      const ids = Array.from({ length: PAGE_SIZE }, (_, index) => index + 101).with(-1, 6)
+      const getItems = vi.spyOn(carabassa, 'getItems').mockResolvedValue({
+        _embedded: { itemRepresentationList: [named(200)] },
+        page: { size: PAGE_SIZE, totalElements: PAGE_SIZE + 1, totalPages: 2, number: 1 }
+      })
+      await openFromTheList(ids, PAGE_SIZE + 1)
+
+      await button('Next').trigger('click')
+
+      await vi.waitFor(() => expect(shownName()).toBe('photo-200.jpg'))
+      expect(getItems.mock.calls).toEqual([[1, PAGE_SIZE, 'km:42', 'size,asc']])
+      expect(useDatasetStore().listState.items.map(({ id }) => id)).toEqual([...ids, 200])
+    })
+
+    it('stays in the same one, and says so, when the next ones cannot be loaded', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(carabassa, 'getItems').mockRejectedValue(new Error('The server is down'))
+      const ids = Array.from({ length: PAGE_SIZE }, (_, index) => index + 101).with(-1, 6)
+      await openFromTheList(ids, PAGE_SIZE + 1)
+
+      await button('Next').trigger('click')
+
+      await vi.waitFor(() => expect(notification()).toContain('Could not load the next one'))
+      expect(shownName()).toBe('photo-6.jpg')
+    })
+
+    it('are not offered when the item was opened with a link', async () => {
+      await mountWithItem()
+
+      expect(button('Next').exists()).toBe(false)
+      expect(button('Previous').exists()).toBe(false)
+      pressKey('ArrowRight')
+      await flushPromises()
+      expect(currentPath()).toBe(ROUTE)
+    })
+
+    it('do not take the mark of favorite that was for this one', async () => {
+      let answer
+      vi.spyOn(carabassa, 'addItemTag').mockReturnValue(new Promise((resolve) => { answer = resolve }))
+      await openFromTheList([5, 6, 7])
+      await wrapper.find('.v-btn[aria-label="Add favorite"]').trigger('click')
+      await button('Next').trigger('click')
+      await vi.waitFor(() => expect(shownName()).toBe('photo-7.jpg'))
+
+      answer({ id: 14 })
+
+      const favorites = () => useDatasetStore().listState.items.filter(({ favorite }) => favorite).map(({ id }) => id)
+      await vi.waitFor(() => expect(favorites()).toEqual([6]))
+    })
+
+    it('makes the list of favorites load again after changing the mark of one', async () => {
+      vi.spyOn(carabassa, 'addItemTag').mockResolvedValue({ id: 14 })
+      await openFromTheList([5, 6, 7])
+      useDatasetStore().setListState({ isFavorites: true })
+
+      await wrapper.find('.v-btn[aria-label="Add favorite"]').trigger('click')
+
+      await vi.waitFor(() => expect(useDatasetStore().listState.items).toEqual([]))
+    })
+  })
+
   describe('copying the link', () => {
     it('copies the address of the item and says so', async () => {
       const writeText = vi.fn().mockResolvedValue()
@@ -575,8 +751,7 @@ describe('Item detail page', () => {
     it('asks first, then deletes the item and goes back', async () => {
       await mountWithItem()
       const deleteItem = vi.spyOn(carabassa, 'deleteItem').mockResolvedValue()
-      // The test router has no navigation history, so "goes back" is checked on router.back itself.
-      const back = vi.spyOn(useRouter(), 'back').mockImplementation(() => {})
+      const back = comeFrom(`/dataset/${DATASET.name}`)
       await openDeleteItemDialog()
       expect(deleteItem).not.toHaveBeenCalled()
 
@@ -604,7 +779,7 @@ describe('Item detail page', () => {
       wrapper.unmount()
       await mountWithItem()
       vi.spyOn(carabassa, 'deleteItem').mockResolvedValue()
-      const back = vi.spyOn(useRouter(), 'back').mockImplementation(() => {})
+      const back = comeFrom(`/dataset/${DATASET.name}`)
       await openDeleteItemDialog()
       dialogButton('Delete').click()
       await vi.waitFor(() => expect(back).toHaveBeenCalledTimes(1))
@@ -621,7 +796,7 @@ describe('Item detail page', () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       await mountWithItem()
       vi.spyOn(carabassa, 'deleteItem').mockRejectedValue(new Error('Forbidden'))
-      const back = vi.spyOn(useRouter(), 'back').mockImplementation(() => {})
+      const back = comeFrom(`/dataset/${DATASET.name}`)
       await openDeleteItemDialog()
 
       dialogButton('Delete').click()

@@ -102,7 +102,7 @@
               H: {{ roundedBox.height }}
             </div>
             <div v-else class="text-body-small italic font-italic">
-              Draw on the image to select a region (optional)
+              The whole photo. For a part of it, use "Tag a region" instead.
             </div>
           </div>
         </v-form>

@@ -1,5 +1,5 @@
 <template>
-  <v-card class="media-container pa-4" flat color="transparent">
+  <div class="media-container">
     <video
       v-if="isVideo(item)"
       class="media-content"
@@ -10,18 +10,17 @@
     <div
       v-else
       class="media-wrapper"
+      :class="{ 'media-wrapper--drawing': drawing }"
       @mousedown="startDrawing"
       @mousemove="draw"
       @mouseup="endDrawing"
       @mouseleave="endDrawing"
-      @touchstart.prevent="startDrawing"
-      @touchmove.prevent="draw"
-      @touchend.prevent="endDrawing"
-      @touchcancel.prevent="endDrawing"
+      v-on="drawing ? touchDrawing : {}"
     >
       <img
         class="media-content"
         :src="$carabassa.getItemContentURL(item)"
+        :alt="item.filename"
         draggable="false"
         @load="onLoad"
       >
@@ -34,15 +33,15 @@
         <rect
           v-if="drawnBox"
           v-bind="toRect(drawnBox)"
-          fill="rgba(255, 152, 0, 0.2)"
-          stroke="rgba(255, 152, 0, 1)"
+          fill="rgba(248, 135, 24, 0.2)"
+          stroke="rgb(248, 135, 24)"
           :stroke-width="strokeWidth"
         />
         <rect
           v-if="box"
           v-bind="toRect(box)"
           fill="none"
-          stroke="rgba(255, 152, 0, 1)"
+          stroke="rgb(248, 135, 24)"
           :stroke-width="strokeWidth"
           stroke-dasharray="2"
         />
@@ -66,7 +65,7 @@
         </text>
       </svg>
     </div>
-  </v-card>
+  </div>
 </template>
 
 <script setup>
@@ -88,6 +87,11 @@ defineProps({
   box: {
     type: Object,
     default: null
+  },
+  // The finger draws. If not, it moves the page, and only the mouse can draw.
+  drawing: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -146,6 +150,18 @@ const endDrawing = (event) => {
   corners.value = null
   if (drawn.width > 1 && drawn.height > 1) emit('draw', drawn)
 }
+
+// Without moving the page at the same time
+const withFinger = (action) => (event) => {
+  event.preventDefault()
+  action(event)
+}
+const touchDrawing = {
+  touchstart: withFinger(startDrawing),
+  touchmove: withFinger(draw),
+  touchend: withFinger(endDrawing),
+  touchcancel: withFinger(endDrawing)
+}
 </script>
 
 <style scoped>
@@ -153,18 +169,24 @@ const endDrawing = (event) => {
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 400px;
+  min-height: min(400px, 30vh);
 }
 .media-wrapper {
   position: relative;
   display: inline-block;
   line-height: 0;
+  cursor: crosshair;
+}
+.media-wrapper--drawing {
+  outline: 3px dashed rgb(var(--v-theme-primary));
+  outline-offset: 2px;
   touch-action: none;
 }
 .media-content {
   max-width: 100%;
-  max-height: 70vh;
+  max-height: var(--media-height, 70vh);
   display: block;
+  border-radius: 8px;
 }
 .drawing-layer {
   position: absolute;

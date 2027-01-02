@@ -3,8 +3,9 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 const PAGE_SIZE = 24
 
 // A list of items that grows page by page with the scroll. `load(page, size)` asks the server
-// for one page. It can begin with a list that was loaded before.
-export const useItemPages = (load, initialList = {}) => {
+// for one page. It can begin with a list that was loaded before. Without the scroll, it only
+// grows with `loadMore`.
+export const useItemPages = (load, initialList = {}, { withScroll = true } = {}) => {
   const items = ref([...(initialList.items ?? [])])
   const totalItems = ref(initialList.totalItems ?? 0)
   const searched = ref(initialList.searched ?? false)
@@ -103,12 +104,14 @@ export const useItemPages = (load, initialList = {}) => {
     if (isEndInSight && !moreFailed.value) loadMore()
   }
 
-  onMounted(() => window.addEventListener('scroll', loadMoreAtTheEnd))
-  onUnmounted(() => window.removeEventListener('scroll', loadMoreAtTheEnd))
+  if (withScroll) {
+    onMounted(() => window.addEventListener('scroll', loadMoreAtTheEnd))
+    onUnmounted(() => window.removeEventListener('scroll', loadMoreAtTheEnd))
 
-  // The end can still be in sight with the new items, and then there is nothing to scroll:
-  // in a tall window, or when a page brings only a few
-  watch(items, loadMoreAtTheEnd, { deep: 1, flush: 'post' })
+    // The end can still be in sight with the new items, and then there is nothing to scroll:
+    // in a tall window, or when a page brings only a few
+    watch(items, loadMoreAtTheEnd, { deep: 1, flush: 'post' })
+  }
 
   return {
     items, totalItems, searched, loading, moreFailed, leftItems, hasMore, clear, reload, start, loadMore, remove
