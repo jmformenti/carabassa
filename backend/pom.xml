@@ -27,6 +27,9 @@
         <jjwt.version>0.13.0</jjwt.version>
         <spring-ai.version>2.1.1</spring-ai.version>
         <archunit.version>1.5.1</archunit.version>
+        <!-- Spring Boot 4.2.1 brings 2.5.252, which loses saved data after a stop that does not close the
+             database (h2database#4446). Remove this when Spring Boot brings 2.6.260 or a later one -->
+        <h2.version>2.6.260</h2.version>
 
         <!-- JaCoCo writes its agent here. Empty for when it does not run -->
         <argLine/>
