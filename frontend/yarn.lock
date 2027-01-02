@@ -777,6 +777,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@fontsource-variable/figtree@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/figtree@npm:6.0.0"
+  checksum: 10/bbe05bc9807be2d37f4e0df26fc30190e7113ceeaaefb09a929b869164b3a64834e4127446d169d22433cb198fd975b400f22ed2b3d6962f8d6a27ca27aa2e75
+  languageName: node
+  linkType: hard
+
 "@humanfs/core@npm:^0.19.2":
   version: 0.19.2
   resolution: "@humanfs/core@npm:0.19.2"
@@ -7412,6 +7419,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "root-workspace-0b6124@workspace:."
   dependencies:
+    "@fontsource-variable/figtree": "npm:^6.0.0"
     "@mdi/font": "npm:^7.4.47"
     "@nuxt/eslint": "npm:^1.17.0"
     "@nuxt/test-utils": "npm:^4"

@@ -16,6 +16,7 @@ const jsonResponse = (status, body) =>
 const savedSession = () => JSON.parse(localStorage.getItem('carabassa_auth'))
 
 const currentPath = () => useRouter().currentRoute.value.path
+const wantedPage = () => useRouter().currentRoute.value.query.redirect
 
 const logIn = async (token, role = 'USER') => {
   localStorage.setItem('carabassa_auth', JSON.stringify({
@@ -67,6 +68,19 @@ describe('API client', () => {
 
     expect(localStorage.getItem('carabassa_auth')).toBeNull()
     await vi.waitFor(() => expect(window.location.pathname).toBe('/login'))
+  })
+
+  it('remembers the page where the server answered 401, to open it after the login', async () => {
+    await logIn('h.e30.s')
+    window.history.replaceState(null, '', '/dataset/photos?search=on:2026')
+    fetchMock.mockImplementation(async () => jsonResponse(401, { message: 'Unauthorized' }))
+
+    await expect(useNuxtApp().$carabassa.getDatasets()).rejects.toThrow()
+    // another request of the same page
+    await expect(useNuxtApp().$carabassa.getDatasets()).rejects.toThrow()
+
+    expect(window.location.pathname).toBe('/login')
+    expect(new URLSearchParams(window.location.search).get('redirect')).toBe('/dataset/photos?search=on:2026')
   })
 
   it('asks for all the pages of the datasets', async () => {
@@ -201,9 +215,10 @@ describe('Session expiry warning', () => {
 
     expect(localStorage.getItem('carabassa_auth')).toBeNull()
     await vi.waitFor(() => expect(currentPath()).toBe('/login'))
+    expect(wantedPage()).toBeUndefined()
   })
 
-  it('ends the session when the user does nothing until it expires', async () => {
+  it('ends the session when the user does nothing until it expires, and remembers the page', async () => {
     await mountLayout()
     await vi.advanceTimersByTimeAsync(60_000)
     await vi.waitFor(() => expect(dialogText()).toContain('Session expiring'))
@@ -212,5 +227,6 @@ describe('Session expiry warning', () => {
 
     expect(localStorage.getItem('carabassa_auth')).toBeNull()
     await vi.waitFor(() => expect(currentPath()).toBe('/login'))
+    expect(wantedPage()).toBe('/user')
   })
 })

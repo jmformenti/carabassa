@@ -1,119 +1,134 @@
 <template>
-  <v-row class="justify-center align-center">
-    <v-col
-      cols="12"
-      sm="8"
-      md="6"
+  <div class="item-search">
+    <v-menu
+      v-model="menu"
+      :close-on-content-click="false"
+      location="bottom"
+      activator="#search-input"
+      max-height="300"
+      :open-on-click="false"
+      :open-on-focus="false"
+      :offset="[0, 5]"
     >
-      <v-menu
-        v-model="menu"
-        :close-on-content-click="false"
-        location="bottom"
-        activator="#search-input"
-        max-height="300"
-        :open-on-click="false"
-        :open-on-focus="false"
-        :offset="[0, 5]"
-      >
-        <template #activator>
-          <v-text-field
-            id="search-input"
-            ref="textField"
-            v-model="searchString"
-            label="Search"
-            variant="underlined"
-            clear-icon="mdi-close-circle"
-            clearable
-            @keyup.enter="onSearch"
-            @click:clear="onClear"
-            @input="handleInput"
-            @click="handleInput"
-          >
-            <template #prepend>
-              <v-tooltip location="bottom">
-                <template #activator="{ props: tooltipProps }">
-                  <v-icon
-                    small
-                    class="with-pointer no-opacity"
-                    color="orange-darken-2"
-                    v-bind="tooltipProps"
-                  >
-                    mdi-help-circle
-                  </v-icon>
-                </template>
-                <div>
-                  Cheatsheet for searching:<br>
-                  <b>from:</b> YYYY-MM-DD<br>
-                  <b>to:</b> YYYY-MM-DD<br>
-                  <b>on:</b> YYYY-MM-DD
-                  <template v-if="tagInfos.length">
-                    <br>
-                    <span
-                      v-for="tagInfo in tagInfos.filter(t => t.showInHelp)"
-                      :key="tagInfo.id || tagInfo.tagName"
-                    >
-                      <b>{{ tagInfo.alias || tagInfo.tagName }}:</b>
-                      {{ tagInfo.description || 'No description' }}<br>
-                    </span>
-                  </template>
-                </div>
-              </v-tooltip>
-            </template>
+      <template #activator>
+        <v-text-field
+          id="search-input"
+          ref="textField"
+          v-model="searchString"
+          placeholder="Search"
+          aria-label="Search"
+          variant="solo-filled"
+          bg-color="surface-light"
+          rounded="pill"
+          flat
+          hide-details
+          clearable
+          persistent-clear
+          clear-icon="mdi-close"
+          enterkeyhint="search"
+          autocomplete="off"
+          class="search-field"
+          @keyup.enter="onSearch"
+          @click:clear="onClear"
+          @input="handleInput"
+          @click="handleInput"
+        >
+          <template #prepend-inner>
+            <v-btn
+              icon="mdi-magnify"
+              variant="text"
+              size="small"
+              title="Search"
+              aria-label="Search"
+              @click="onSearch"
+            />
+          </template>
 
-            <template #append>
-              <v-icon
-                class="no-opacity"
-                color="orange-darken-2"
-                @click="onSearch"
-              >
-                mdi-send
-              </v-icon>
-            </template>
-          </v-text-field>
-        </template>
-        <v-list v-if="suggestions.length > 0" class="pa-0" density="compact" elevation="2">
-          <v-virtual-scroll
-            :items="suggestions"
-            max-height="300"
+          <template #append-inner>
+            <v-btn
+              id="search-filters"
+              icon="mdi-tune-variant"
+              variant="text"
+              size="small"
+              title="Filters"
+              aria-label="Filters"
+            />
+          </template>
+        </v-text-field>
+      </template>
+      <v-list v-if="suggestions.length > 0" class="pa-0" density="compact" elevation="2">
+        <v-virtual-scroll
+          :items="suggestions"
+          max-height="300"
+        >
+          <template #default="{ item }">
+            <v-list-item
+              @click="selectSuggestion(item)"
+            >
+              <v-list-item-title>{{ item }}</v-list-item-title>
+            </v-list-item>
+          </template>
+        </v-virtual-scroll>
+      </v-list>
+    </v-menu>
+
+    <!-- Out of the other menu, which would be closed with this one -->
+    <v-menu
+      v-model="filterMenu"
+      activator="#search-filters"
+      location="bottom end"
+      offset="12"
+      width="340"
+      max-height="70vh"
+    >
+      <v-list nav density="compact">
+        <v-list-subheader>Add a filter to the search</v-list-subheader>
+        <v-list-item
+          v-for="filter in filters"
+          :key="filter.text"
+          :title="filter.description"
+          @click="addFilter(filter)"
+        >
+          <template #append>
+            <code>{{ filter.example ?? filter.text }}</code>
+          </template>
+        </v-list-item>
+      </v-list>
+    </v-menu>
+
+    <div class="search-order">
+      <v-menu>
+        <template #activator="{ props: menuProps }">
+          <v-btn
+            v-bind="menuProps"
+            variant="text"
+            append-icon="mdi-menu-down"
+            title="Order by"
+            :aria-label="`Order by ${sortName}`"
           >
-            <template #default="{ item }">
-              <v-list-item
-                @click="selectSuggestion(item)"
-              >
-                <v-list-item-title>{{ item }}</v-list-item-title>
-              </v-list-item>
-            </template>
-          </v-virtual-scroll>
+            {{ sortName }}
+          </v-btn>
+        </template>
+        <v-list nav density="compact">
+          <v-list-item
+            v-for="option in sortOptions"
+            :key="option.value"
+            :title="option.text"
+            :active="option.value === localSortField"
+            @click="selectSortField(option.value)"
+          />
         </v-list>
       </v-menu>
-    </v-col>
-    <v-col
-      cols="12"
-      sm="4"
-      md="3"
-    >
-      <v-select
-        v-model="localSortField"
-        :items="sortOptions"
-        item-title="text"
-        item-value="value"
-        label="Order by"
-        variant="underlined"
-        @update:model-value="onSortFieldChange"
-      >
-        <template #append>
-          <v-btn
-            :icon="localSortDirection === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'"
-            variant="text"
-            density="compact"
-            color="orange-darken-2"
-            class="mt-1"
-            @click="toggleSortDirection"
-          />
-        </template>
-      </v-select>
-    </v-col>
-  </v-row>
+      <v-btn
+        :icon="isAscending ? 'mdi-sort-reverse-variant' : 'mdi-sort-variant'"
+        variant="text"
+        density="comfortable"
+        :title="directionName"
+        :aria-label="directionName"
+        @click="toggleSortDirection"
+      />
+    </div>
+  </div>
 </template>
 
 <script setup>
@@ -145,14 +160,31 @@ const localSortDirection = ref(props.sortDirection || 'desc')
 const tagInfos = ref([])
 const textField = ref(null)
 const menu = ref(false)
+const filterMenu = ref(false)
 const suggestions = ref([])
 const currentTagMatch = ref(null)
 
 const baseSortOptions = [
-  { text: 'date', value: 'archiveTime' },
-  { text: 'upload date', value: 'creation' },
-  { text: 'size', value: 'size' }
+  { text: 'Date', value: 'archiveTime' },
+  { text: 'Upload date', value: 'creation' },
+  { text: 'Size', value: 'size' }
 ]
+
+// The ones that end with a colon wait for a value, as the one of the example
+const baseFilters = [
+  { text: 'on:', example: 'on:2026-08', description: 'A day, a month or a year' },
+  { text: 'from:', example: 'from:2026-08-15', description: 'From a date' },
+  { text: 'to:', example: 'to:2026-08-31', description: 'Until a date' },
+  { text: 'type:I', description: 'Only photos' },
+  { text: 'type:V', description: 'Only videos' }
+]
+const filters = computed(() => [
+  ...baseFilters,
+  ...tagInfos.value.filter(tagInfo => tagInfo.showInHelp).map(({ tagName, alias, description }) => ({
+    text: `${quoteIfNeeded(alias || tagName)}:`,
+    description: description || 'No description'
+  }))
+])
 
 const sortOptions = computed(() => {
   const sortableTagOptions = tagInfos.value
@@ -169,6 +201,14 @@ const sortOptions = computed(() => {
     seen.add(option.value)
     return true
   })
+})
+
+const sortName = computed(() =>
+  sortOptions.value.find(({ value }) => value === localSortField.value)?.text ?? localSortField.value)
+const isAscending = computed(() => localSortDirection.value === 'asc')
+const directionName = computed(() => {
+  if (['archiveTime', 'creation'].includes(localSortField.value)) return isAscending.value ? 'Oldest first' : 'Newest first'
+  return isAscending.value ? 'Ascending order' : 'Descending order'
 })
 
 watch(() => props.modelValue, (newVal) => { searchString.value = newVal })
@@ -189,9 +229,30 @@ const onClear = async () => {
   onSearch()
 }
 
-const onSortFieldChange = async () => {
+const selectSortField = async (field) => {
+  localSortField.value = field
   await nextTick()
   onSearch()
+}
+
+// Writes the filter after the text. One that is complete is searched at once, and for the others
+// the user has to write the value: the ones that the tag already has are offered.
+const addFilter = async ({ text }) => {
+  filterMenu.value = false
+  const isComplete = !text.endsWith(':')
+  let written = searchString.value || ''
+  // it takes the place of the other type, but the text in quotes is not touched
+  if (isComplete) written = written.replace(/("(?:[^"\\]|\\.)*")|(?:^|\s)type:\S*/g, (_, quoted) => quoted ?? '')
+  searchString.value = [written.trim(), text].filter(Boolean).join(' ')
+  await nextTick()
+  if (isComplete) {
+    onSearch()
+    return
+  }
+  const input = textField.value.$el.querySelector('input')
+  input.focus()
+  input.setSelectionRange(searchString.value.length, searchString.value.length)
+  handleInput()
 }
 
 const loadTagInfos = async () => {
@@ -277,16 +338,26 @@ const selectSuggestion = (suggestion) => {
 }
 
 const toggleSortDirection = () => {
-  localSortDirection.value = localSortDirection.value === 'asc' ? 'desc' : 'asc'
+  localSortDirection.value = isAscending.value ? 'desc' : 'asc'
   nextTick().then(onSearch)
 }
 </script>
 
 <style scoped>
-.with-pointer {
-  cursor: pointer;
+/* Its two parts are pieces of the bar of the list, which decides where they go */
+.item-search {
+  display: contents;
 }
-.no-opacity {
-  opacity: 1;
+.search-field :deep(.v-field) {
+  --v-field-padding-start: 6px;
+  --v-field-padding-end: 6px;
+}
+.search-order {
+  display: flex;
+  align-items: center;
+}
+code {
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  font-size: 0.8125rem;
 }
 </style>

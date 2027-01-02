@@ -1,5 +1,6 @@
 import { defineNuxtRouteMiddleware, navigateTo, useRuntimeConfig } from '#app'
 import { useAuthStore } from '~/stores/auth'
+import { getLoginPath } from '~/utils/loginUtils'
 
 export default defineNuxtRouteMiddleware((to) => {
   const config = useRuntimeConfig()
@@ -22,7 +23,7 @@ export default defineNuxtRouteMiddleware((to) => {
   }
 
   if (!authStore.isAuthenticated) {
-    return navigateTo('/login')
+    return navigateTo(getLoginPath(to.fullPath))
   }
 
   // Only ADMIN can access /admin route

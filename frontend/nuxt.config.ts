@@ -9,7 +9,9 @@ export default defineNuxtConfig({
     head: {
       title: 'Carabassa',
       meta: [
-        { name: 'theme-color', content: '#0f6b5a' },
+        // Until the app starts, the page already has the background of the theme of the system
+        { name: 'color-scheme', content: 'light dark' },
+        { name: 'theme-color', content: '#ffffff' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-status-bar-style', content: 'default' }
       ],
@@ -31,7 +33,9 @@ export default defineNuxtConfig({
   css: [
     'vuetify/styles',
     '@mdi/font/css/materialdesignicons.min.css',
+    '@fontsource-variable/figtree',
     'awesome-notifications/dist/style.css',
+    '~/assets/main.css',
   ],
   build: {
     transpile: ['vuetify'],
@@ -52,7 +56,7 @@ export default defineNuxtConfig({
       name: 'Carabassa',
       short_name: 'Carabassa',
       description: 'Carabassa dataset tagging tool',
-      theme_color: '#0f6b5a',
+      theme_color: '#ffffff',
       background_color: '#ffffff',
       display: 'standalone',
       start_url: '/',

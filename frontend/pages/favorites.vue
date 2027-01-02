@@ -10,4 +10,6 @@
 
 <script setup>
 import ItemCollection from '~/components/ItemCollection.vue'
+
+useHead({ title: 'Favorites' })
 </script>

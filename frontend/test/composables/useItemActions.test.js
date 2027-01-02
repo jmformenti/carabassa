@@ -120,40 +120,43 @@ describe('useItemActions', () => {
     })
   })
 
-  describe('copyItemLink', () => {
-    it('copies the item link, with the dataset name encoded', async () => {
+  describe('copyLink', () => {
+    let success
+    let alert
+
+    beforeEach(() => {
+      const { $notification } = useNuxtApp()
+      success = vi.spyOn($notification, 'success').mockImplementation(() => {})
+      alert = vi.spyOn($notification, 'alert').mockImplementation(() => {})
+    })
+
+    it('copies the link to the page of the item, with the dataset name encoded', async () => {
       const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
 
-      const copied = await actions.copyItemLink({ datasetName: 'summer 2019', itemId: 42 })
+      await actions.copyLink(makeItem({ datasetName: 'summer 2019' }))
 
-      expect(copied).toBe(true)
       expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/dataset/summer%202019/item/42`)
+      expect(success).toHaveBeenCalledWith('Link copied to clipboard')
+      expect(alert).not.toHaveBeenCalled()
     })
 
-    it('copies the fallback URL when data is missing', async () => {
-      const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
-
-      const copied = await actions.copyItemLink({ itemId: 42, fallbackUrl: 'https://example.org/somewhere' })
-
-      expect(copied).toBe(true)
-      expect(writeText).toHaveBeenCalledWith('https://example.org/somewhere')
-    })
-
-    it('returns false when the clipboard fails', async () => {
+    it('says that it could not when the clipboard fails', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'))
 
-      const copied = await actions.copyItemLink({ datasetName: 'holidays', itemId: 42 })
+      await actions.copyLink(makeItem())
 
-      expect(copied).toBe(false)
+      expect(alert).toHaveBeenCalledWith('Could not copy the link')
+      expect(success).not.toHaveBeenCalled()
     })
 
-    it('returns false when there is no clipboard', async () => {
+    it('says that it could not when there is no clipboard', async () => {
       vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue(undefined)
 
-      const copied = await actions.copyItemLink({ datasetName: 'holidays', itemId: 42 })
+      await actions.copyLink(makeItem())
 
-      expect(copied).toBe(false)
+      expect(alert).toHaveBeenCalledWith('Could not copy the link')
+      expect(success).not.toHaveBeenCalled()
     })
   })
 })

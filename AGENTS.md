@@ -81,6 +81,7 @@ In `frontend/eslint.config.mjs`:
 - Only `service/carabassa.service.js` calls the API, except the login, which is in `stores/auth.ts`. Only that store and the tests use `localStorage`.
 - No file has more than 500 lines, without the empty ones. The tests can.
 - No `console.log`, and no properties, events or refs that nothing uses.
+- Components use the colours of the theme by their name (`primary`, `surface-light`), and not the ones of the palette of Vuetify (`grey`, `orange-darken-2`), so that they are good in light and dark. The colours and the shapes are in `plugins/vuetify.js`, and the fonts in `assets/main.css`.
 
 ### Coverage of the backend
 `mvn clean install -f backend/pom.xml` writes it in `backend/aggregator/target/site/jacoco-aggregate/index.html`. There is no minimum: it is there to see what has no tests.

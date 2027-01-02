@@ -22,6 +22,7 @@
     "vitest": "^5"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^6.0.0",
     "@mdi/font": "^7.4.47",
     "@pinia/nuxt": "^1.0.4",
     "@vue/devtools-api": "^8.2.1",

@@ -1,18 +1,14 @@
 <template>
-  <v-card flat color="grey-lighten-4">
-    <v-card-title class="section-header">Information</v-card-title>
-    <v-list lines="one" bg-color="transparent" density="compact" class="info-list pt-0 pb-2">
-      <v-list-item v-for="row in rows" :key="row.label" class="py-0">
-        <template #prepend>
-          <v-tooltip :text="row.label" location="top">
-            <template #activator="{ props: tooltipProps }">
-              <v-icon v-bind="tooltipProps" :icon="row.icon" class="mr-3" />
-            </template>
-          </v-tooltip>
+  <v-card variant="flat" color="surface-light">
+    <v-card-title>Information</v-card-title>
+    <v-card-text>
+      <dl class="info-list">
+        <template v-for="row in rows" :key="row.label">
+          <dt>{{ row.label }}</dt>
+          <dd>{{ row.text }}</dd>
         </template>
-        <div class="text-body-medium">{{ row.text }}</div>
-      </v-list-item>
-    </v-list>
+      </dl>
+    </v-card-text>
   </v-card>
 </template>
 
@@ -28,24 +24,25 @@ const props = defineProps({
 })
 
 const rows = computed(() => [
-  { label: 'Archive Date', icon: 'mdi-calendar', text: parseTagValue(props.item.archiveTime) },
-  { label: 'Upload Date', icon: 'mdi-upload', text: parseTagValue(props.item.creation) },
-  { label: 'Type', icon: 'mdi-file', text: props.item.type },
-  { label: 'Format', icon: 'mdi-information-outline', text: props.item.format },
-  { label: 'Size', icon: 'mdi-harddisk', text: formatSize(props.item.size) }
+  { label: 'Date', text: parseTagValue(props.item.archiveTime) },
+  { label: 'Uploaded', text: parseTagValue(props.item.creation) },
+  { label: 'Type', text: props.item.type },
+  { label: 'Format', text: props.item.format },
+  { label: 'Size', text: formatSize(props.item.size) }
 ])
 </script>
 
 <style scoped>
-.section-header {
-  color: rgba(0, 0, 0, 0.6);
+.info-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 24px;
+  margin: 0;
 }
-.info-list :deep(.v-list-item) {
-  min-height: 28px !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
+dt {
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
-.info-list :deep(.v-list-item__prepend) {
-  height: 28px;
+dd {
+  margin: 0;
 }
 </style>

@@ -20,6 +20,32 @@ export const formatDate = (dateString, options = {
   return new Date(dateString).toLocaleDateString(undefined, options)
 }
 
+const MONTH = 30 * 24 * 60 * 60 * 1000
+
+// The heading of a day in a list, which has to be short: with the day of the week when it is of
+// the last months, and with the year when it is older
+export const formatDay = (date) => {
+  if (!date) return 'No date'
+  const isRecent = Math.abs(new Date() - new Date(date)) < 11 * MONTH
+  return formatDate(date, { day: 'numeric', month: 'short', ...(isRecent ? { weekday: 'short' } : { year: 'numeric' }) })
+}
+
+// Puts together the items of the same day of a list that is ordered by that date
+export const groupByDay = (items, dateField) => {
+  const days = []
+  for (const item of items) {
+    const date = item[dateField]
+    const day = date ? new Date(date).toDateString() : null
+    if (days.length === 0 || days.at(-1).day !== day) days.push({ key: item.id, day, date, items: [] })
+    days.at(-1).items.push(item)
+  }
+  return days
+}
+
+// The page with the list of a dataset, and the one with all the information of an item
+export const getDatasetPath = (name) => `/dataset/${encodeURIComponent(name)}`
+export const getItemPath = ({ datasetName, id }) => `${getDatasetPath(datasetName)}/item/${id}`
+
 export const parseTagValue = (val) => {
   if (val === null || val === undefined) return ''
   if (typeof val === 'boolean') return val.toString()

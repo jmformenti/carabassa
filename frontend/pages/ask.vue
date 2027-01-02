@@ -1,102 +1,64 @@
 <template>
-  <div>
-    <v-container>
-      <h2 class="text-headline-small text-orange-darken-4 mt-0 mb-4">
-        Ask
-      </h2>
+  <div class="ask-page">
+    <h2 class="text-headline-small mb-4">Ask</h2>
 
-      <v-row v-if="!hasDataset">
-        <v-col>
-          <v-alert
-            type="info"
-            variant="tonal"
-          >
-            Select a dataset first.
-          </v-alert>
-        </v-col>
-      </v-row>
+    <v-alert v-if="!hasDataset" type="info">Select a dataset first.</v-alert>
 
-      <div v-else>
-        <v-row>
-          <v-col>
-            <v-textarea
-              v-model="question"
-              label="Ask in your own words"
-              placeholder="e.g. Photos of Maria in Barcelona last summer"
-              rows="2"
-              auto-grow
-              variant="outlined"
-              color="grey-darken-2"
-              :disabled="asking"
-              @keydown.enter.exact.prevent="submit"
-            />
-          </v-col>
-        </v-row>
-
-        <v-row>
-          <v-col class="d-flex">
-            <v-btn
-              color="orange-darken-2"
-              :loading="asking"
-              :disabled="!question.trim() || asking"
-              prepend-icon="mdi-comment-question-outline"
-              @click="submit"
-            >
-              Ask
-            </v-btn>
-          </v-col>
-        </v-row>
-
-        <v-row v-if="askError">
-          <v-col>
-            <v-alert
-              type="error"
-              variant="tonal"
-              closable
-              @click:close="askError = null"
-            >
-              {{ askError }}
-            </v-alert>
-          </v-col>
-        </v-row>
-
-        <v-row v-if="summary">
-          <v-col>
-            <v-card variant="tonal" color="orange-darken-2">
-              <v-card-text>
-                <div class="text-body-large">
-                  {{ summary }}
-                </div>
-                <div
-                  v-if="search"
-                  class="text-body-small text-grey-darken-1 mt-2"
-                >
-                  search: <code>{{ search }}</code>
-                </div>
-              </v-card-text>
-            </v-card>
-          </v-col>
-        </v-row>
-
-        <v-row v-if="searched" class="mb-3">
-          <v-col class="d-flex align-center">
-            <div class="text-body-medium">
-              {{ totalItems }} found
-            </div>
-          </v-col>
-        </v-row>
-
-        <ItemList
-          :items="items"
-          :searched="searched"
-          :loading="asking || loading"
-          :left-items="leftItems"
-          :more-failed="moreFailed"
-          @select="viewItem"
-          @retry="loadMore"
+    <template v-else>
+      <div class="ask-form">
+        <v-textarea
+          v-model="question"
+          label="Ask in your own words"
+          placeholder="e.g. Photos of Maria in Barcelona last summer"
+          rows="2"
+          auto-grow
+          hide-details
+          :disabled="asking"
+          @keydown.enter.exact.prevent="submit"
         />
+        <v-btn
+          color="primary"
+          variant="flat"
+          :loading="asking"
+          :disabled="!question.trim() || asking"
+          prepend-icon="mdi-comment-question-outline"
+          @click="submit"
+        >
+          Ask
+        </v-btn>
+
+        <v-alert
+          v-if="askError"
+          type="error"
+          closable
+          class="align-self-stretch"
+          @click:close="askError = null"
+        >
+          {{ askError }}
+        </v-alert>
+
+        <v-card v-if="summary" variant="flat" color="surface-light" class="align-self-stretch">
+          <v-card-text>
+            <div class="text-body-large">{{ summary }}</div>
+            <div v-if="search" class="text-body-medium text-medium-emphasis mt-2">
+              search: <code>{{ search }}</code>
+            </div>
+          </v-card-text>
+        </v-card>
       </div>
-    </v-container>
+
+      <div v-if="searched" class="text-body-medium text-medium-emphasis mb-3">{{ totalItems }} found</div>
+
+      <ItemList
+        :items="items"
+        date-field="archiveTime"
+        :loading="asking || loading"
+        :left-items="leftItems"
+        :more-failed="moreFailed"
+        @select="viewItem"
+        @retry="loadMore"
+      />
+    </template>
 
     <ItemDetailOverlay
       v-model="isViewerOpen"
@@ -114,6 +76,8 @@ import { ref, computed } from 'vue'
 import ItemList from '~/components/ItemList.vue'
 import ItemDetailOverlay from '~/components/ItemDetailOverlay.vue'
 import { useDatasetStore } from '~/stores/dataset'
+
+useHead({ title: 'Ask' })
 
 const datasetStore = useDatasetStore()
 const { $carabassa } = useNuxtApp()
@@ -165,7 +129,25 @@ const submit = async () => {
 </script>
 
 <style scoped>
-:deep(.v-field--focused) .v-field__input::placeholder {
-  color: rgb(66, 66, 66);
+.ask-page {
+  --page-padding: 24px;
+  padding: 16px var(--page-padding) 24px;
+}
+.ask-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 800px;
+  margin-bottom: 24px;
+}
+.ask-form > .v-textarea {
+  flex: none;
+  width: 100%;
+}
+@media (max-width: 599px) {
+  .ask-page {
+    --page-padding: 12px;
+  }
 }
 </style>

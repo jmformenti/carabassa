@@ -6,27 +6,23 @@
     @update:model-value="onModelUpdate"
   >
     <v-card>
-      <v-card-title class="d-flex align-center">
-        <v-icon class="mr-2" color="orange-darken-2">mdi-upload</v-icon>
-        Upload Items
-      </v-card-title>
+      <v-card-title>Upload Items</v-card-title>
 
       <v-card-text>
         <!-- Pending uploads warning -->
         <v-alert
           v-if="showPendingBanner"
           type="warning"
-          variant="tonal"
           class="mb-4"
           density="compact"
         >
-          <div class="d-flex align-center justify-space-between gap-2">
+          <div class="d-flex align-center justify-space-between ga-2">
             <span>Uploads were interrupted.</span>
             <v-btn
               v-if="canResumeNow"
               size="small"
               variant="tonal"
-              color="orange-darken-2"
+              color="primary"
               :loading="isResuming"
               :disabled="isResuming"
               @click="resumeNow"
@@ -47,7 +43,7 @@
           <v-btn
             v-if="mode === 'files'"
             variant="tonal"
-            color="orange-darken-2"
+            color="primary"
             prepend-icon="mdi-folder-open"
             @click="openPicker"
           >
@@ -56,10 +52,10 @@
 
           <!-- Directory picker -->
           <div v-else>
-            <div v-if="hasSavedHandle" class="d-flex flex-wrap gap-2">
+            <div v-if="hasSavedHandle" class="d-flex flex-wrap ga-2">
               <v-btn
                 variant="tonal"
-                color="orange-darken-2"
+                color="primary"
                 prepend-icon="mdi-folder-open"
                 :loading="loadingDirectory"
                 @click="openDirectory"
@@ -68,7 +64,7 @@
               </v-btn>
               <v-btn
                 variant="text"
-                color="orange-darken-2"
+                color="primary"
                 prepend-icon="mdi-folder-edit"
                 :disabled="loadingDirectory"
                 @click="changeDirectory"
@@ -79,7 +75,7 @@
             <v-btn
               v-else
               variant="tonal"
-              color="orange-darken-2"
+              color="primary"
               prepend-icon="mdi-folder-open"
               :loading="loadingDirectory"
               @click="openDirectory"
@@ -127,7 +123,7 @@
           </div>
           <v-progress-linear
             :model-value="progress"
-            color="orange-darken-2"
+            color="primary"
             height="8"
             rounded
             class="mb-4"
@@ -154,7 +150,7 @@
         </div>
 
         <!-- Summary after completion -->
-        <div v-if="finished" class="mt-4 d-flex gap-4">
+        <div v-if="finished" class="mt-4 d-flex ga-2">
           <v-chip color="success" size="small" prepend-icon="mdi-check">
             {{ successCount }} uploaded
           </v-chip>
@@ -168,19 +164,11 @@
       </v-card-text>
 
       <v-card-actions>
-        <v-spacer />
-        <v-btn
-          v-if="!started || finished"
-          color="orange-darken-2"
-          variant="text"
-          @click="close"
-        >
-          {{ finished ? 'Close' : 'Cancel' }}
-        </v-btn>
+        <v-btn v-if="!started || finished" @click="close">{{ finished ? 'Close' : 'Cancel' }}</v-btn>
         <v-btn
           v-if="!started && pendingFiles.length > 0"
-          color="orange-darken-2"
-          variant="tonal"
+          color="primary"
+          variant="flat"
           prepend-icon="mdi-upload"
           @click="startImport"
         >
@@ -192,25 +180,17 @@
 
   <v-dialog v-model="confirmUploadDialog" max-width="420">
     <v-card>
-      <v-card-title class="d-flex align-center">
-        <v-icon class="mr-2" color="orange-darken-2">mdi-checkbox-marked-circle-outline</v-icon>
-        Confirm upload
-      </v-card-title>
+      <v-card-title>Confirm upload</v-card-title>
       <v-card-text>
         Upload
-        <span class="text-orange text-body-large font-weight-bold">{{ confirmCount }}</span>
+        <strong>{{ confirmCount }}</strong>
         item(s) to
-        <span class="text-orange text-body-large font-weight-bold">{{ confirmDatasetName }}</span>
+        <strong>{{ confirmDatasetName }}</strong>
         ?
       </v-card-text>
       <v-card-actions>
-        <v-spacer />
-        <v-btn variant="text" color="orange-darken-2" @click="confirmUploadDialog = false">
-          Cancel
-        </v-btn>
-        <v-btn variant="tonal" color="orange-darken-2" @click="confirmUpload">
-          Confirm
-        </v-btn>
+        <v-btn @click="confirmUploadDialog = false">Cancel</v-btn>
+        <v-btn variant="flat" color="primary" @click="confirmUpload">Confirm</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>

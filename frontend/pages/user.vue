@@ -1,158 +1,99 @@
 <template>
-  <v-container>
-    <v-row>
-      <v-col
-        cols="12"
-        sm="10"
-        md="8"
-        lg="7"
-      >
-        <div class="mt-10">
-          <h2 class="text-headline-small text-orange-darken-4 mt-0 mb-4">Profile</h2>
+  <v-container class="page-narrow">
+    <h2 class="text-headline-small mb-4">Profile</h2>
 
-          <div class="d-flex align-center mb-4">
-            <v-avatar
-              color="orange-lighten-2"
-              size="56"
-              class="mr-4"
-            >
-              <v-icon
-                size="34"
-                color="white"
-              >
-                mdi-account
-              </v-icon>
-            </v-avatar>
-            <div>
-              <div class="font-weight-bold">{{ authStore.username }}</div>
-              <div class="text-body-small text-grey-darken-1">
-                Role: {{ authStore.role || 'Unknown' }}
-              </div>
-            </div>
-          </div>
-
-          <v-btn
-            variant="text"
-            class="text-decoration-underline px-0 text-body-medium"
-            color="orange-darken-4"
-            @click="dialog = true"
-          >
-            Change password
-          </v-btn>
-
-          <div class="mt-6 text-body-medium text-grey-darken-1">
-            Default dataset:
-            <v-btn
-              variant="text"
-              class="text-decoration-underline px-1 text-body-medium"
-              color="orange-darken-4"
-              @click="openDefaultDatasetDialog"
-            >
-              {{ authStore.defaultDataset || 'Not set' }}
-            </v-btn>
-          </div>
-
-          <PersonalTokens
-            v-if="authEnabled"
-            class="mt-10"
-          />
-
-          <v-dialog
-            v-model="dialog"
-            max-width="460"
-          >
-            <v-card class="rounded-lg">
-              <v-card-title class="text-title-large">Change Password</v-card-title>
-              <v-form
-                ref="form"
-                v-model="valid"
-                lazy-validation
-                @submit.prevent="updatePassword"
-              >
-                <v-card-text>
-                  <v-text-field
-                    v-model="password"
-                    color="orange-darken-4"
-                    label="New Password"
-                    prepend-inner-icon="mdi-lock"
-                    type="password"
-                    :rules="passwordRules"
-                    required
-                  />
-                  <v-text-field
-                    ref="confirmPasswordField"
-                    v-model="confirmPassword"
-                    color="orange-darken-4"
-                    label="Confirm New Password"
-                    prepend-inner-icon="mdi-lock-check"
-                    type="password"
-                    :rules="confirmPasswordRules"
-                    required
-                  />
-                </v-card-text>
-                <v-card-actions>
-                  <v-spacer />
-                  <v-btn
-                    color="orange-darken-4"
-                    @click="dialog = false"
-                  >
-                    Cancel
-                  </v-btn>
-                  <v-btn
-                    :disabled="!valid"
-                    color="orange-darken-4"
-                    :loading="loading"
-                    type="submit"
-                  >
-                    Update
-                  </v-btn>
-                  <v-spacer />
-                </v-card-actions>
-              </v-form>
-            </v-card>
-          </v-dialog>
-
-          <v-dialog
-            v-model="defaultDatasetDialog"
-            max-width="460"
-          >
-            <v-card class="rounded-lg">
-              <v-card-title class="text-title-large">Default Dataset</v-card-title>
-              <v-card-text>
-                <v-select
-                  v-model="defaultDataset"
-                  :items="datasets"
-                  item-title="name"
-                  item-value="name"
-                  label="Dataset shown after login"
-                  clearable
-                  color="orange-darken-4"
-                  class="mb-2"
-                />
-              </v-card-text>
-              <v-card-actions>
-                <v-spacer />
-                <v-btn
-                  color="orange-darken-4"
-                  @click="defaultDatasetDialog = false"
-                >
-                  Cancel
-                </v-btn>
-                <v-btn
-                  color="orange-darken-4"
-                  :loading="savingDefaultDataset"
-                  :disabled="savingDefaultDataset"
-                  @click="updateDefaultDataset"
-                >
-                  Save
-                </v-btn>
-                <v-spacer />
-              </v-card-actions>
-            </v-card>
-          </v-dialog>
+    <v-card variant="flat" color="surface-light" class="mb-10">
+      <v-card-text class="d-flex flex-wrap align-center ga-4">
+        <v-avatar color="secondary" size="56" class="text-headline-small">
+          {{ (authStore.username ?? '').charAt(0).toUpperCase() }}
+        </v-avatar>
+        <div>
+          <div class="text-title-large">{{ authStore.username }}</div>
+          <div class="text-body-medium text-medium-emphasis">Role: {{ authStore.role || 'Unknown' }}</div>
         </div>
-      </v-col>
-    </v-row>
+        <v-spacer />
+        <v-btn variant="tonal" prepend-icon="mdi-lock-outline" @click="dialog = true">Change password</v-btn>
+      </v-card-text>
+
+      <v-divider />
+
+      <v-card-text class="d-flex flex-wrap align-center ga-2 py-3">
+        Default dataset:
+        <v-btn variant="text" color="primary" append-icon="mdi-pencil" @click="openDefaultDatasetDialog">
+          {{ authStore.defaultDataset || 'Not set' }}
+        </v-btn>
+      </v-card-text>
+    </v-card>
+
+    <PersonalTokens v-if="authEnabled" />
+
+    <v-dialog v-model="dialog" max-width="460">
+      <v-card>
+        <v-card-title>Change Password</v-card-title>
+        <v-form
+          ref="form"
+          v-model="valid"
+          lazy-validation
+          @submit.prevent="updatePassword"
+        >
+          <v-card-text>
+            <v-text-field
+              v-model="password"
+              label="New Password"
+              prepend-inner-icon="mdi-lock-outline"
+              type="password"
+              autocomplete="new-password"
+              :rules="passwordRules"
+              required
+              class="mb-2"
+            />
+            <v-text-field
+              ref="confirmPasswordField"
+              v-model="confirmPassword"
+              label="Confirm New Password"
+              prepend-inner-icon="mdi-lock-check-outline"
+              type="password"
+              autocomplete="new-password"
+              :rules="confirmPasswordRules"
+              required
+            />
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer />
+            <v-btn @click="dialog = false">Cancel</v-btn>
+            <v-btn :disabled="!valid" color="primary" variant="flat" :loading="loading" type="submit">Update</v-btn>
+          </v-card-actions>
+        </v-form>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="defaultDatasetDialog" max-width="460">
+      <v-card>
+        <v-card-title>Default Dataset</v-card-title>
+        <v-card-text>
+          <v-select
+            v-model="defaultDataset"
+            :items="datasets"
+            item-title="name"
+            item-value="name"
+            label="Dataset shown after login"
+            clearable
+          />
+        </v-card-text>
+        <v-card-actions>
+          <v-btn @click="defaultDatasetDialog = false">Cancel</v-btn>
+          <v-btn
+            color="primary"
+            variant="flat"
+            :loading="savingDefaultDataset"
+            :disabled="savingDefaultDataset"
+            @click="updateDefaultDataset"
+          >
+            Save
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-container>
 </template>
 
@@ -160,6 +101,8 @@
 import { ref, watch, onMounted } from 'vue'
 import { useAuthStore } from '~/stores/auth'
 import { useNuxtApp } from '#app'
+
+useHead({ title: 'Profile' })
 
 const { authEnabled } = useRuntimeConfig().public
 const authStore = useAuthStore()

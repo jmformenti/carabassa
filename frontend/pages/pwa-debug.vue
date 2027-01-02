@@ -1,12 +1,9 @@
 <template>
-  <v-container>
-    <v-card>
-      <v-card-title class="text-title-large">
-        PWA Debug
-      </v-card-title>
-      <v-card-subtitle>
-        Installation and Service Worker diagnostics
-      </v-card-subtitle>
+  <v-container class="page-narrow">
+    <h2 class="text-headline-small mb-1">PWA Debug</h2>
+    <p class="text-body-medium text-medium-emphasis mb-4">Installation and Service Worker diagnostics</p>
+
+    <v-card variant="flat" color="surface-light">
       <v-card-text class="text-body-medium">
         <div>android: {{ debug.isAndroid }}</div>
         <div>secure: {{ debug.isSecureContext }}</div>
@@ -24,12 +21,7 @@
         <div>appinstalled: {{ debug.appInstalled }}</div>
       </v-card-text>
       <v-card-actions>
-        <v-btn
-          color="primary"
-          @click="refresh"
-        >
-          Refresh
-        </v-btn>
+        <v-btn color="primary" @click="refresh">Refresh</v-btn>
       </v-card-actions>
     </v-card>
   </v-container>
@@ -37,6 +29,8 @@
 
 <script setup>
 import { onBeforeUnmount, onMounted, reactive } from 'vue'
+
+useHead({ title: 'PWA Debug' })
 
 const debug = reactive({
   isAndroid: false,

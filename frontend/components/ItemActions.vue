@@ -1,63 +1,66 @@
 <template>
-  <v-tooltip :text="isFavorite(item) ? 'Remove favorite' : 'Add favorite'" location="top">
-    <template #activator="{ props }">
-      <v-btn
-        v-bind="props"
-        :icon="isFavorite(item) ? 'mdi-star' : 'mdi-star-outline'"
-        :color="isFavorite(item) ? 'orange' : 'orange-darken-2'"
-        variant="text"
-        @click="toggleFavorite(item)"
-      />
-    </template>
-  </v-tooltip>
-
-  <v-tooltip text="Download" location="top">
-    <template #activator="{ props }">
-      <v-btn
-        v-bind="props"
-        icon="mdi-download"
-        color="orange-darken-2"
-        variant="text"
-        :href="$carabassa.getItemContentURL(item)"
-        target="_blank"
-      />
-    </template>
-  </v-tooltip>
-
-  <v-tooltip text="Delete" location="top">
-    <template #activator="{ props }">
-      <v-btn
-        v-bind="props"
-        icon="mdi-delete"
-        color="orange-darken-2"
-        variant="text"
-        @click="$emit('delete', item)"
-      />
-    </template>
-  </v-tooltip>
-
-  <v-tooltip text="Copy link" location="top">
-    <template #activator="{ props }">
-      <v-btn
-        v-bind="props"
-        icon="mdi-link"
-        color="orange-darken-2"
-        variant="text"
-        @click="$emit('copy-link')"
-      />
-    </template>
-  </v-tooltip>
+  <v-btn
+    :icon="isFavorite(item) ? 'mdi-star' : 'mdi-star-outline'"
+    variant="text"
+    :color="isFavorite(item) ? 'favorite' : undefined"
+    :title="isFavorite(item) ? 'Remove favorite' : 'Add favorite'"
+    :aria-label="isFavorite(item) ? 'Remove favorite' : 'Add favorite'"
+    @click="onFavorite"
+  />
+  <v-btn
+    v-if="withDetails"
+    icon="mdi-information-outline"
+    variant="text"
+    title="Details"
+    aria-label="Details"
+    :to="getItemPath(item)"
+  />
+  <v-btn
+    icon="mdi-download"
+    variant="text"
+    title="Download"
+    aria-label="Download"
+    :href="$carabassa.getItemContentURL(item)"
+    target="_blank"
+  />
+  <v-btn icon="mdi-link" variant="text" title="Copy link" aria-label="Copy link" @click="copyLink(item)" />
+  <v-btn
+    v-if="deletable"
+    icon="mdi-delete"
+    variant="text"
+    title="Delete"
+    aria-label="Delete"
+    @click="$emit('delete', item)"
+  />
 </template>
 
 <script setup>
-const { isFavorite, toggleFavorite } = useItemActions()
+import { getItemPath } from '~/utils/itemUtils'
 
-defineProps({
+const props = defineProps({
   item: {
     type: Object,
     required: true
+  },
+  // The way to the page of the item, for the places that show only a part of it
+  withDetails: {
+    type: Boolean,
+    default: false
+  },
+  deletable: {
+    type: Boolean,
+    default: true
   }
 })
 
-defineEmits(['delete', 'copy-link'])
+const emit = defineEmits(['delete', 'toggle-favorite'])
+
+const { isFavorite, toggleFavorite, copyLink } = useItemActions()
+
+const onFavorite = async () => {
+  // While the server answers, the user can go on to another one
+  const { item } = props
+  await toggleFavorite(item)
+  emit('toggle-favorite', item)
+}
 </script>

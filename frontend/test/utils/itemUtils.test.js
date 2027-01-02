@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest'
-import { isVideo, formatSize, parseTagValue, formatDate, buildTagSearch } from '~/utils/itemUtils'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import {
+  isVideo, formatSize, parseTagValue, formatDate, formatDay, groupByDay, getDatasetPath, getItemPath, buildTagSearch
+} from '~/utils/itemUtils'
 
 describe('itemUtils', () => {
   describe('isVideo', () => {
@@ -22,6 +24,50 @@ describe('itemUtils', () => {
       expect(formatSize(1024)).toBe('1 KB')
       expect(formatSize(1536)).toBe('1.5 KB')
       expect(formatSize(1048576)).toBe('1 MB')
+    })
+  })
+
+  describe('formatDay', () => {
+    afterEach(() => vi.useRealTimers())
+
+    it('has the day of the week, or the year when it was long ago', () => {
+      vi.useFakeTimers({ now: new Date('2026-12-28T12:00:00Z') })
+      const weekday = (date) => new Date(date).toLocaleDateString(undefined, { weekday: 'short' })
+
+      expect(formatDay('2026-12-26T12:00:00Z')).toContain(weekday('2026-12-26T12:00:00Z'))
+      expect(formatDay('2026-12-26T12:00:00Z')).not.toContain('2026')
+      expect(formatDay('2024-12-26T12:00:00Z')).toContain('2024')
+    })
+
+    it('says when there is no date', () => {
+      expect(formatDay(null)).toBe('No date')
+    })
+  })
+
+  describe('groupByDay', () => {
+    it('puts together the items of the same day, without changing their order', () => {
+      const items = [
+        // without a time zone, they are in the one of the computer
+        { id: 3, archiveTime: '2026-08-15T18:00:00' },
+        { id: 1, archiveTime: '2026-08-15T10:00:00' },
+        { id: 2, archiveTime: '2026-08-14T12:00:00' },
+        { id: 4, archiveTime: null },
+        { id: 5, archiveTime: null }
+      ]
+
+      expect(groupByDay(items, 'archiveTime').map(day => day.items.map(({ id }) => id))).toEqual([[3, 1], [2], [4, 5]])
+    })
+
+    it('is only one group without a date', () => {
+      expect(groupByDay([{ id: 1 }, { id: 2 }], '').map(day => day.items.length)).toEqual([2])
+      expect(groupByDay([], 'archiveTime')).toEqual([])
+    })
+  })
+
+  describe('paths of the pages', () => {
+    it('encode the name of the dataset', () => {
+      expect(getDatasetPath('summer 2019')).toBe('/dataset/summer%202019')
+      expect(getItemPath({ datasetName: 'what? #1', id: 7 })).toBe('/dataset/what%3F%20%231/item/7')
     })
   })
 

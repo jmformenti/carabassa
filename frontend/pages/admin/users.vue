@@ -1,34 +1,19 @@
 <template>
-  <div>
-    <v-row class="mb-4">
-      <v-col class="d-flex align-center">
-        <h2 class="text-headline-small text-orange-darken-4 my-0">User Management</h2>
-        <v-spacer />
-        <v-btn
-          color="orange-darken-2"
-          variant="tonal"
-          prepend-icon="mdi-plus"
-          class="ml-2"
-          @click="openCreateDialog"
-        >
-          Add User
-        </v-btn>
-      </v-col>
-    </v-row>
+  <v-container max-width="1100">
+    <div class="d-flex align-center ga-2 mb-4">
+      <h2 class="text-headline-small mb-0">User Management</h2>
+      <v-spacer />
+      <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="openCreateDialog">Add User</v-btn>
+    </div>
 
-    <v-card>
-      <v-toolbar
-        color="orange-darken-1"
-        dark
-        flat
-      >
-        <v-toolbar-title>User List</v-toolbar-title>
-      </v-toolbar>
+    <v-card variant="outlined" class="border">
       <v-data-table
-        :headers="headers"
+        :headers="xs ? headers.filter(({ key }) => !['id', 'createdAt'].includes(key)) : headers"
         :items="users"
         :loading="loading"
-        class="elevation-1"
+        :mobile="xs"
+        :hide-default-header="xs"
+        :hide-default-footer="users.length <= 10"
       >
         <template #[`item.enabled`]="{ item }">
           <v-chip
@@ -44,22 +29,23 @@
         </template>
 
         <template #[`item.actions`]="{ item }">
-          <v-icon
-            small
-            class="mr-2"
-            color="orange-darken-2"
+          <v-btn
+            icon="mdi-pencil"
+            variant="text"
+            size="small"
+            title="Edit"
+            :aria-label="`Edit ${item.username}`"
             @click="editUser(item)"
-          >
-            mdi-pencil
-          </v-icon>
-          <v-icon
+          />
+          <v-btn
             v-if="item.username !== 'admin'"
-            small
-            color="orange-darken-4"
+            icon="mdi-delete"
+            variant="text"
+            size="small"
+            title="Delete"
+            :aria-label="`Delete ${item.username}`"
             @click="confirmDelete(item)"
-          >
-            mdi-delete
-          </v-icon>
+          />
         </template>
       </v-data-table>
     </v-card>
@@ -67,67 +53,42 @@
     <!-- Create/Edit Dialog -->
     <v-dialog
       v-model="dialog"
-      max-width="500px"
+      max-width="460"
     >
       <v-card>
-        <v-card-title>
-          <span class="text-headline-small">{{ formTitle }}</span>
-        </v-card-title>
+        <v-card-title>{{ formTitle }}</v-card-title>
 
-        <v-card-text>
-          <v-container>
-            <v-row>
-              <v-col cols="12">
-                <v-text-field
-                  v-model="editedItem.username"
-                  label="Username"
-                  required
-                />
-              </v-col>
-              <v-col cols="12">
-                <v-text-field
-                  v-model="editedItem.password"
-                  label="Password"
-                  type="password"
-                  :placeholder="editedIndex === -1 ? '' : '(leave blank to keep current)'"
-                />
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-select
-                  v-model="editedItem.role"
-                  :items="['USER', 'ADMIN', 'TAGGER']"
-                  label="Role"
-                  required
-                />
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-switch
-                  v-model="editedItem.enabled"
-                  label="Enabled"
-                  color="success"
-                />
-              </v-col>
-            </v-row>
-          </v-container>
+        <v-card-text class="d-flex flex-column ga-2">
+          <v-text-field
+            v-model="editedItem.username"
+            label="Username"
+            autocomplete="off"
+            required
+          />
+          <v-text-field
+            v-model="editedItem.password"
+            label="Password"
+            type="password"
+            autocomplete="new-password"
+            :placeholder="editedIndex === -1 ? '' : '(leave blank to keep current)'"
+          />
+          <v-select
+            v-model="editedItem.role"
+            :items="['USER', 'ADMIN', 'TAGGER']"
+            label="Role"
+            required
+          />
+          <v-switch
+            v-model="editedItem.enabled"
+            label="Enabled"
+            color="primary"
+            hide-details
+          />
         </v-card-text>
 
         <v-card-actions>
-          <v-spacer />
-          <v-btn
-            color="orange-darken-4"
-            variant="text"
-            @click="close"
-          >
-            Cancel
-          </v-btn>
-          <v-btn
-            color="orange-darken-4"
-            variant="text"
-            :loading="saving"
-            @click="save"
-          >
-            Save
-          </v-btn>
+          <v-btn @click="close">Cancel</v-btn>
+          <v-btn color="primary" variant="flat" :loading="saving" @click="save">Save</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -136,23 +97,23 @@
     <ConfirmDialog
       v-model="dialogDelete"
       title="Are you sure you want to delete this user?"
-      title-class="text-headline-small"
-      centered
-      max-width="500px"
-      color="orange-darken-4"
       confirm-text="OK"
-      confirm-color="error"
       :loading="deleting"
       @confirm="deleteUser"
     />
-  </div>
+  </v-container>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useDisplay } from 'vuetify'
 import { useNuxtApp } from '#app'
 
+useHead({ title: 'Users' })
+
 const { $carabassa, $notification: notifier } = useNuxtApp()
+
+const { xs } = useDisplay()
 
 const loading = ref(false)
 const dialog = ref(false)

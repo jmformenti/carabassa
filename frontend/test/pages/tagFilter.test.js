@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
+import { RouterLink } from 'vue-router'
 import DefaultLayout from '~/layouts/default.vue'
 import { useAuthStore } from '~/stores/auth'
 import { useDatasetStore } from '~/stores/dataset'
@@ -59,19 +60,23 @@ describe('Filtering the list by a tag of an item', () => {
   const router = () => useRouter()
   const currentRoute = () => router().currentRoute.value
 
-  const shownIds = () => wrapper.findAll('.v-col[title]').map(tile => Number(tile.attributes('title').split(' - ')[0]))
+  const shownIds = () => wrapper.findAll('.item-tile').map(tile => Number(tile.attributes('data-id')))
   const searchBox = () => wrapper.find('#search-input').element.value
   const lastSearch = () => getItems.mock.lastCall[2]
 
   const openList = async (search) => {
     const route = search ? `/dataset/${DATASET.name}?search=${encodeURIComponent(search)}` : `/dataset/${DATASET.name}`
-    wrapper = await mountSuspended(DefaultLayout, { route, attachTo: document.body })
+    wrapper = await mountSuspended(DefaultLayout, {
+      route,
+      attachTo: document.body,
+      global: { components: { RouterLink } } // the one of the test tools does not open anything
+    })
     await vi.waitFor(() => expect(shownIds()).toEqual(ITEMS_BY_SEARCH[search ?? '']))
   }
 
   const openItem = async (id) => {
-    const tile = wrapper.find(`.v-col[title^="${id} -"]`)
-    await tile.find('.mdi-magnify').trigger('click')
+    const tile = wrapper.find(`.item-tile[data-id="${id}"]`)
+    await tile.find('a[aria-label="Details"]').trigger('click')
     await vi.waitFor(() => expect(currentRoute().path).toBe(`/dataset/${DATASET.name}/item/${id}`))
     await vi.waitFor(() => expect(wrapper.find('h2').text()).toBe(`photo-${id}.jpg`))
   }

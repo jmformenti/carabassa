@@ -1,5 +1,7 @@
+import { getItemPath } from '~/utils/itemUtils'
+
 export const useItemActions = () => {
-  const { $carabassa } = useNuxtApp()
+  const { $carabassa, $notification } = useNuxtApp()
   const authStore = useAuthStore()
 
   const getFavoriteTag = (item) => {
@@ -42,12 +44,6 @@ export const useItemActions = () => {
     }
   }
 
-  const buildItemLink = ({ datasetName, itemId, origin } = {}) => {
-    const baseOrigin = origin || (typeof window !== 'undefined' ? window.location.origin : '')
-    if (!baseOrigin || !datasetName || !itemId) return null
-    return `${baseOrigin}/dataset/${encodeURIComponent(datasetName)}/item/${encodeURIComponent(itemId)}`
-  }
-
   const copyText = async (text) => {
     if (!text) return false
 
@@ -59,21 +55,22 @@ export const useItemActions = () => {
     return false
   }
 
-  const copyItemLink = async ({ datasetName, itemId, fallbackUrl } = {}) => {
-    try {
-      const link = buildItemLink({ datasetName, itemId }) || fallbackUrl
-      return await copyText(link)
-    } catch (err) {
+  const copyLink = async (item) => {
+    const copied = await copyText(window.location.origin + getItemPath(item)).catch((err) => {
       console.error('Failed to copy text: ', err)
       return false
+    })
+    if (copied) {
+      $notification.success('Link copied to clipboard')
+    } else {
+      $notification.alert('Could not copy the link')
     }
   }
 
   return {
     isFavorite,
     toggleFavorite,
-    buildItemLink,
     copyText,
-    copyItemLink
+    copyLink
   }
 }

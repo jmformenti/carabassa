@@ -1,51 +1,31 @@
 <template>
   <section>
-    <div class="d-flex align-center mb-2">
-      <h3 class="text-title-large text-orange-darken-4 my-0">Personal tokens</h3>
+    <div class="d-flex align-center ga-2 mb-1">
+      <h3 class="text-title-large mb-0">Personal tokens</h3>
       <v-spacer />
-      <v-btn
-        color="orange-darken-2"
-        variant="tonal"
-        prepend-icon="mdi-plus"
-        class="ml-2"
-        @click="openNewDialog"
-      >
-        New token
-      </v-btn>
+      <v-btn color="primary" variant="tonal" prepend-icon="mdi-plus" @click="openNewDialog">New token</v-btn>
     </div>
-    <p class="text-body-medium text-grey-darken-1">
+    <p class="text-body-medium text-medium-emphasis">
       Tokens let an agent or a script use Carabassa without your password.
     </p>
 
-    <v-list v-if="tokens.length">
-      <v-list-item
-        v-for="token in tokens"
-        :key="token.id"
-        class="px-0 py-2"
-      >
-        <v-list-item-title class="text-wrap text-break">{{ token.name }}</v-list-item-title>
-        <v-list-item-subtitle>{{ permissionOf(token) }}</v-list-item-subtitle>
-        <v-list-item-subtitle>Created on {{ shortDate(token.createdAt) }}</v-list-item-subtitle>
-        <v-list-item-subtitle :class="{ 'text-error font-weight-medium opacity-100': isExpired(token) }">
-          {{ expirationOf(token) }}
-        </v-list-item-subtitle>
-        <template #append>
-          <v-btn
-            variant="text"
-            color="orange-darken-4"
-            @click="askToRevoke(token)"
-          >
-            Revoke
-          </v-btn>
-        </template>
-      </v-list-item>
+    <v-list v-if="tokens.length" bg-color="surface-light" rounded="lg" class="mt-4 py-0">
+      <template v-for="(token, index) in tokens" :key="token.id">
+        <v-divider v-if="index > 0" />
+        <v-list-item class="py-3">
+          <v-list-item-title class="text-wrap text-break font-weight-medium">{{ token.name }}</v-list-item-title>
+          <v-list-item-subtitle>{{ permissionOf(token) }}</v-list-item-subtitle>
+          <v-list-item-subtitle>Created on {{ shortDate(token.createdAt) }}</v-list-item-subtitle>
+          <v-list-item-subtitle :class="{ 'text-error font-weight-medium opacity-100': isExpired(token) }">
+            {{ expirationOf(token) }}
+          </v-list-item-subtitle>
+          <template #append>
+            <v-btn variant="text" color="error" @click="askToRevoke(token)">Revoke</v-btn>
+          </template>
+        </v-list-item>
+      </template>
     </v-list>
-    <p
-      v-else-if="loaded"
-      class="text-body-medium mt-4"
-    >
-      You have no tokens.
-    </p>
+    <p v-else-if="loaded" class="text-body-medium mt-4">You have no tokens.</p>
 
     <!-- Closed by mistake, the token would be lost -->
     <v-dialog
@@ -53,56 +33,40 @@
       max-width="460"
       :persistent="creating || created"
     >
-      <v-card class="rounded-lg">
-        <v-card-title class="text-title-large">New token</v-card-title>
+      <v-card>
+        <v-card-title>New token</v-card-title>
         <v-form
           v-if="!created"
           v-model="valid"
           @submit.prevent="createToken"
         >
-          <v-card-text>
+          <v-card-text class="d-flex flex-column ga-2">
             <v-text-field
               v-model="name"
-              color="orange-darken-4"
               label="Name"
-              prepend-inner-icon="mdi-key"
+              prepend-inner-icon="mdi-key-outline"
               :rules="nameRules"
               required
             />
             <v-select
               v-model="writable"
               :items="PERMISSIONS"
-              color="orange-darken-4"
               label="Permission"
-              prepend-inner-icon="mdi-shield-key"
-              class="mt-2"
+              prepend-inner-icon="mdi-shield-key-outline"
             />
             <v-select
               v-model="expiration"
               :items="EXPIRATIONS"
-              color="orange-darken-4"
               label="Expires"
-              prepend-inner-icon="mdi-calendar-clock"
+              prepend-inner-icon="mdi-calendar-clock-outline"
             />
           </v-card-text>
           <v-card-actions>
             <v-spacer />
-            <v-btn
-              color="orange-darken-4"
-              :disabled="creating"
-              @click="newDialog = false"
-            >
-              Cancel
-            </v-btn>
-            <v-btn
-              :disabled="!valid || creating"
-              color="orange-darken-4"
-              :loading="creating"
-              type="submit"
-            >
+            <v-btn :disabled="creating" @click="newDialog = false">Cancel</v-btn>
+            <v-btn :disabled="!valid || creating" color="primary" variant="flat" :loading="creating" type="submit">
               Create
             </v-btn>
-            <v-spacer />
           </v-card-actions>
         </v-form>
         <template v-else>
@@ -119,21 +83,8 @@
             />
           </v-card-text>
           <v-card-actions>
-            <v-spacer />
-            <v-btn
-              color="orange-darken-4"
-              prepend-icon="mdi-content-copy"
-              @click="copyToken"
-            >
-              Copy
-            </v-btn>
-            <v-btn
-              color="orange-darken-4"
-              @click="closeNewDialog"
-            >
-              Close
-            </v-btn>
-            <v-spacer />
+            <v-btn @click="closeNewDialog">Close</v-btn>
+            <v-btn color="primary" variant="flat" prepend-icon="mdi-content-copy" @click="copyToken">Copy</v-btn>
           </v-card-actions>
         </template>
       </v-card>
@@ -142,7 +93,6 @@
     <ConfirmDialog
       v-model="revokeDialog"
       title="Revoke token"
-      title-class="text-headline-small"
       confirm-text="Revoke"
       :loading="revoking"
       @confirm="revokeToken"

@@ -1,11 +1,9 @@
 <template>
   <v-dialog v-model="isOpen" max-width="500px">
     <v-card>
-      <v-card-title>
-        <span class="text-headline-small">Add Tag</span>
-      </v-card-title>
+      <v-card-title>Add Tag</v-card-title>
       <v-card-text>
-        <v-form ref="form">
+        <v-form ref="form" class="d-flex flex-column ga-2">
           <v-combobox
             v-model="nameSelection"
             :items="nameOptions"
@@ -15,8 +13,7 @@
             label="Name"
             :rules="[rules.required]"
             required
-            variant="underlined"
-            hint="You can type a new name to create a custom tag."
+            hint="Type a new name to create a custom tag."
             persistent-hint
             @update:model-value="selectName"
           >
@@ -33,7 +30,6 @@
             v-model="type"
             :items="TYPES"
             label="Type"
-            variant="underlined"
             required
             :disabled="!!fixedType"
           />
@@ -54,10 +50,9 @@
                 <v-text-field
                   v-model="value"
                   label="Value"
-                  prepend-icon="mdi-calendar"
+                  prepend-inner-icon="mdi-calendar"
                   readonly
                   v-bind="menuProps"
-                  variant="underlined"
                   :rules="[rules.required]"
                 />
               </template>
@@ -73,7 +68,6 @@
               label="Value"
               :rules="[rules.required]"
               required
-              variant="underlined"
               clearable
               :loading="loadingValues"
               hint="Pick an existing value or type a new one."
@@ -85,32 +79,30 @@
               label="Value"
               :rules="type === 'NUMBER' ? [rules.required, rules.numeric] : [rules.required]"
               required
-              variant="underlined"
             />
           </div>
 
-          <div v-if="!isVideo(item)" class="mt-4">
+          <div v-if="!isVideo(item)" class="mt-2">
             <div class="text-body-small text-medium-emphasis d-flex align-center">
               Bounding Box
               <v-spacer />
               <v-btn v-if="box" icon="mdi-delete" size="x-small" variant="text" color="error" @click="box = null" />
             </div>
-            <div v-if="box" class="text-body-medium border pa-2 rounded bg-grey-lighten-4">
+            <div v-if="box" class="text-body-medium border pa-2 rounded bg-surface-light">
               X: {{ roundedBox.minX }},
               Y: {{ roundedBox.minY }},
               W: {{ roundedBox.width }},
               H: {{ roundedBox.height }}
             </div>
-            <div v-else class="text-body-small italic font-italic">
-              Draw on the image to select a region (optional)
+            <div v-else class="text-body-medium">
+              The whole photo. For a part of it, use "Tag a region" instead.
             </div>
           </div>
         </v-form>
       </v-card-text>
       <v-card-actions>
-        <v-spacer />
-        <v-btn color="primary" variant="text" @click="close">Cancel</v-btn>
-        <v-btn color="primary" variant="text" :loading="saving" @click="save">Save</v-btn>
+        <v-btn @click="close">Cancel</v-btn>
+        <v-btn color="primary" variant="flat" :loading="saving" @click="save">Save</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>
