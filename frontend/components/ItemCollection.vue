@@ -1,111 +1,108 @@
 <template>
-  <div>
-    <v-container>
-      <v-row v-if="showNoDatasetMessage">
-        <v-col>
-          <v-alert
-            type="info"
-            variant="tonal"
-          >
-            Dataset not found.
-          </v-alert>
-        </v-col>
-      </v-row>
-      
-      <div v-if="hasDataset">
-        <h2
-          v-if="title"
-          class="text-headline-small text-orange-darken-4 mt-0 mb-4"
-        >
-          {{ title }}
-        </h2>
+  <div class="item-collection">
+    <v-empty-state
+      v-if="showNoDatasetMessage"
+      icon="mdi-image-off-outline"
+      title="Dataset not found."
+      text="Choose another one in the menu."
+    />
 
+    <template v-else>
+      <div v-show="!isSelecting" class="list-bar">
+        <h2 v-if="title" class="text-headline-small">{{ title }}</h2>
         <ItemSearch
-          v-if="allowSearch"
+          v-if="allowSearch && hasDataset"
           v-model="searchString"
           v-model:sort-field="selectedSortField"
           v-model:sort-direction="selectedSortDirection"
           @search="search"
         />
-
-        <v-row v-if="searchError">
-          <v-col>
-            <v-alert
-              type="error"
-              variant="tonal"
-              closable
-              @click:close="searchError = null"
-            >
-              {{ searchError }}
-            </v-alert>
-          </v-col>
-        </v-row>
-
-        <v-row v-if="searched" class="mb-3">
-          <v-col class="d-flex align-center">
-            <div class="text-body-medium">
-              {{ totalItems }} found
-            </div>
-            <v-spacer />
-            <v-btn
-              v-if="selectedItems.length > 0"
-              color="orange-darken-2"
-              variant="tonal"
-              prepend-icon="mdi-trash-can-outline"
-              class="ml-2"
-              @click="confirmBulkDelete"
-            >
-              Delete ({{ selectedItems.length }})
-            </v-btn>
-            <v-btn
-              v-if="allowUpload"
-              color="orange-darken-2"
-              variant="tonal"
-              prepend-icon="mdi-upload"
-              class="ml-2"
-              @click="importDialog = true"
-            >
-              Upload
-            </v-btn>
-          </v-col>
-        </v-row>
-
-        <ItemList
-          :items="items"
-          :searched="searched"
-          :loading="loading"
-          :left-items="leftItems"
-          :more-failed="moreFailed"
-          :selectable="true"
-          :selected-items="selectedIds"
-          @select="viewItem"
-          @toggle-select="toggleSelect"
-          @delete="confirmDelete"
-          @toggle-favorite="onToggleFavorite"
-          @retry="loadMore"
-        />
+        <div v-if="searched" class="list-count text-body-medium text-medium-emphasis">
+          {{ totalItems }} found
+        </div>
+        <div v-if="searched" class="list-buttons">
+          <v-btn
+            v-if="items.length > 0"
+            variant="text"
+            prepend-icon="mdi-checkbox-multiple-marked-circle-outline"
+            aria-label="Select"
+            @click="selectMode = true"
+          >
+            Select
+          </v-btn>
+          <v-btn
+            v-if="allowUpload"
+            color="primary"
+            variant="flat"
+            prepend-icon="mdi-upload"
+            aria-label="Upload"
+            @click="importDialog = true"
+          >
+            Upload
+          </v-btn>
+        </div>
       </div>
 
-      <div
-        v-if="!datasetsLoaded"
-        class="text-center mt-12"
+      <div v-if="isSelecting" class="list-bar list-bar--selecting">
+        <v-btn icon="mdi-close" variant="text" title="Stop selecting" aria-label="Stop selecting" @click="stopSelecting" />
+        <div class="text-body-large">
+          {{ selectedItems.length > 0 ? `${selectedItems.length} selected` : 'Choose the ones you want' }}
+        </div>
+        <v-spacer />
+        <v-btn
+          v-if="selectedItems.length > 0"
+          color="error"
+          variant="flat"
+          prepend-icon="mdi-delete"
+          @click="confirmBulkDelete"
+        >
+          Delete ({{ selectedItems.length }})
+        </v-btn>
+      </div>
+
+      <v-alert
+        v-if="searchError"
+        type="error"
+        closable
+        class="mb-4"
+        @click:close="searchError = null"
       >
-        <v-progress-circular
-          size="50"
-          width="5"
-          indeterminate
-          color="primary"
-        />
-      </div>
-    </v-container>
+        {{ searchError }}
+      </v-alert>
+
+      <v-empty-state v-if="searched && !loading && items.length === 0" v-bind="emptyMessage">
+        <template v-if="emptyMessage.action" #actions>
+          <v-btn color="primary" variant="tonal" @click="emptyMessage.action">{{ emptyMessage.actionText }}</v-btn>
+        </template>
+      </v-empty-state>
+
+      <ItemList
+        :items="items"
+        :date-field="dateField"
+        :loading="loading || !hasDataset"
+        :left-items="leftItems"
+        :more-failed="moreFailed"
+        selectable
+        :selecting="isSelecting"
+        :selected-items="selectedIds"
+        @select="viewItem"
+        @toggle-select="toggleSelect"
+        @delete="confirmDelete"
+        @toggle-favorite="onToggleFavorite"
+        @retry="loadMore"
+      />
+    </template>
 
     <ItemDetailOverlay
       v-model="isViewerOpen"
       :item="viewedItem"
       :has-previous="hasPrevious"
       :has-next="hasNext"
+      deletable
       @previous="viewPrevious"
       @next="viewNext"
+      @delete="confirmDelete"
+      @toggle-favorite="onToggleFavorite"
     />
 
     <ImportDialog
@@ -202,13 +199,13 @@ const selectedSortField = ref('')
 const selectedSortDirection = ref('')
 const searchError = ref(null)
 
+const selectMode = ref(false)
 const selectedIds = ref([])
 const bulkDeleteDialog = ref(false)
 const deletingBulk = ref(false)
 const importDialog = ref(false)
 
 const hasDataset = computed(() => props.favorites || !!datasetStore.dataset)
-const datasetsLoaded = computed(() => datasetStore.datasetsLoaded)
 const showNoDatasetMessage = computed(() => datasetStore.datasetsLoaded && !hasDataset.value)
 
 const combinedSort = computed(() => `${selectedSortField.value},${selectedSortDirection.value}`)
@@ -223,11 +220,45 @@ const {
 )
 
 const {
-  isViewerOpen, viewedItem, hasPrevious, hasNext, viewItem, viewPrevious, viewNext
+  isViewerOpen, viewedItem, hasPrevious, hasNext, viewItem, viewPrevious, viewNext, leaveItem
 } = useItemViewer({ items, hasMore, loadMore })
 
 // Only the items of the list, although others were selected in a previous search
 const selectedItems = computed(() => items.value.filter(item => selectedIds.value.includes(item.id)))
+const isSelecting = computed(() => selectMode.value || selectedItems.value.length > 0)
+
+// The list puts together the items of each day when it is ordered by one of these
+const dateField = computed(() =>
+  ['archiveTime', 'creation'].find(field => effectiveSort.value.startsWith(`${field},`)) ?? '')
+
+const emptyMessage = computed(() => {
+  if (props.favorites) {
+    return {
+      icon: 'mdi-star-outline',
+      title: 'No favorites yet',
+      text: 'Mark a photo with the star and you will find it here.'
+    }
+  }
+  if (effectiveSearch.value) {
+    return {
+      icon: 'mdi-image-search-outline',
+      title: 'Nothing found',
+      text: `There are no photos or videos for ${effectiveSearch.value}`,
+      actionText: 'See all of them',
+      action: () => {
+        searchString.value = ''
+        search()
+      }
+    }
+  }
+  return {
+    icon: 'mdi-image-plus-outline',
+    title: 'No photos yet',
+    text: 'The photos and videos that you upload will be here.',
+    actionText: 'Upload',
+    action: () => { importDialog.value = true }
+  }
+})
 
 const getItems = async () => {
   searchError.value = null
@@ -282,6 +313,7 @@ const deleteItem = async () => {
   try {
     await $carabassa.deleteItem(item)
     deleteDialog.value = false
+    leaveItem(item)
     remove([item.id])
   } catch (err) {
     console.error('Error deleting item:', err)
@@ -298,8 +330,14 @@ const toggleSelect = (item) => {
   }
 }
 
+const stopSelecting = () => {
+  selectMode.value = false
+  selectedIds.value = []
+}
+
 const onToggleFavorite = (item) => {
   if (props.favorites && !isFavorite(item)) {
+    leaveItem(item)
     remove([item.id])
   }
 }
@@ -322,6 +360,7 @@ const deleteSelectedItems = async () => {
   }
   selectedIds.value = failures.map(failure => failure.id)
   remove(selected.map(item => item.id).filter(id => !selectedIds.value.includes(id)))
+  selectMode.value = false
   bulkDeleteDialog.value = false
   deletingBulk.value = false
   if (failures.length > 0) {
@@ -396,3 +435,77 @@ watch(() => datasetStore.dataset, (newVal) => {
 
 watch(() => props.favorites, getItems)
 </script>
+
+<style scoped>
+.item-collection {
+  --page-padding: 24px;
+  padding: 0 var(--page-padding) 24px;
+}
+/* Always at hand, although the list is very long */
+.list-bar {
+  position: sticky;
+  top: var(--v-layout-top);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 80px;
+  padding-block: 12px;
+  background: rgb(var(--v-theme-background));
+}
+.list-bar h2 {
+  margin-bottom: 0;
+}
+.list-bar :deep(.search-field) {
+  max-width: 640px;
+}
+.list-bar :deep(.search-order) {
+  order: 1;
+  margin-left: auto;
+}
+.list-count {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+.v-empty-state {
+  min-height: 50vh;
+}
+.list-buttons {
+  display: flex;
+  order: 2;
+  gap: 8px;
+  margin-left: auto;
+}
+.item-search ~ .list-buttons {
+  margin-left: 0;
+}
+
+/* In a phone the search goes above the rest, and only the selection stays at the top */
+@media (max-width: 599px) {
+  .item-collection {
+    --page-padding: 12px;
+  }
+  .list-bar {
+    flex-wrap: wrap;
+    min-height: 64px;
+  }
+  .list-bar:not(.list-bar--selecting) {
+    position: static;
+  }
+  .list-bar :deep(.search-field) {
+    flex: 1 0 100%;
+    max-width: none;
+  }
+  /* Only the icon, so that everything is in one line */
+  .list-buttons .v-btn {
+    min-width: 40px;
+    padding-inline: 10px;
+  }
+  .list-buttons :deep(.v-btn__prepend) {
+    margin: 0;
+  }
+  .list-buttons :deep(.v-btn__content) {
+    display: none;
+  }
+}
+</style>

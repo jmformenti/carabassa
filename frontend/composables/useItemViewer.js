@@ -23,8 +23,20 @@ export const useItemViewer = ({ items, hasMore, loadMore }) => {
     if (index.value < items.value.length - 1) viewedItem.value = items.value[index.value + 1]
   }
 
+  // Before an item is taken out of the list: the viewer goes on with the one that comes after it
+  const leaveItem = (item) => {
+    if (viewedItem.value !== item) return
+    const neighbour = items.value[index.value + 1] ?? items.value[index.value - 1]
+    if (neighbour) viewedItem.value = neighbour
+    else isViewerOpen.value = false
+  }
+
   // Vuetify already closes it with Escape
-  const onKeyDown = ({ key }) => {
+  const onKeyDown = ({ key, altKey, ctrlKey, metaKey }) => {
+    // with Alt or Cmd, the arrows are the ones of the browser to go back and forward
+    if (altKey || ctrlKey || metaKey) return
+    // something is asked over the viewer, as before deleting the item
+    if (document.querySelectorAll('.v-dialog.v-overlay--active').length > 1) return
     if (key === 'ArrowLeft') viewPrevious()
     if (key === 'ArrowRight') viewNext()
   }
@@ -35,5 +47,5 @@ export const useItemViewer = ({ items, hasMore, loadMore }) => {
   })
   onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
 
-  return { isViewerOpen, viewedItem, hasPrevious, hasNext, viewItem, viewPrevious, viewNext }
+  return { isViewerOpen, viewedItem, hasPrevious, hasNext, viewItem, viewPrevious, viewNext, leaveItem }
 }

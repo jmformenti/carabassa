@@ -598,7 +598,7 @@ describe('Item detail page', () => {
         useDatasetStore().datasetsLoaded = true
         wrapper = await mountSuspended(DatasetPage, { route: `/dataset/${DATASET.name}`, attachTo: document.body })
       }
-      const shownIds = () => wrapper.findAll('.v-col[title]').map(tile => Number(tile.attributes('title').split(' - ')[0]))
+      const shownIds = () => wrapper.findAll('.item-tile').map(tile => Number(tile.attributes('data-id')))
       await openList()
       await vi.waitFor(() => expect(shownIds()).toEqual([5, 6, 7]))
       wrapper.unmount()

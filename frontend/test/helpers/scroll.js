@@ -4,7 +4,7 @@ import { vi } from 'vitest'
 // While something is open over the page, Vuetify fixes it: the document is then as high as the window.
 export const giveHeightToTheItems = () => {
   const page = document.documentElement
-  const height = () => Math.ceil(document.querySelectorAll('.v-col[title]').length / 6) * 400
+  const height = () => Math.ceil(document.querySelectorAll('.item-tile').length / 6) * 400
   const isFixed = () => !!document.querySelector('.v-overlay--active')
   page.scrollTop = 0
   vi.spyOn(page, 'offsetHeight', 'get').mockImplementation(() => isFixed() ? window.innerHeight : height())

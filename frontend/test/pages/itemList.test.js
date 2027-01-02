@@ -56,8 +56,8 @@ describe('Item list', () => {
   const router = () => useRouter()
   const currentQuery = () => router().currentRoute.value.query
 
-  const tile = (id) => wrapper.find(`.v-col[title^="${id} -"]`)
-  const shownIds = () => wrapper.findAll('.v-col[title]').map(tile => Number(tile.attributes('title').split(' - ')[0]))
+  const tile = (id) => wrapper.find(`.item-tile[data-id="${id}"]`)
+  const shownIds = () => wrapper.findAll('.item-tile').map(tile => Number(tile.attributes('data-id')))
 
   const activeOverlay = () => document.querySelector('.v-overlay--active')
   const activeDialogButton = (text) => [...document.querySelectorAll('.v-dialog.v-overlay--active .v-btn')]
@@ -233,11 +233,98 @@ describe('Item list', () => {
       await mountDataset(`/dataset/${DATASET.name}?search=on:2019-07-07`)
       await vi.waitFor(() => expect(shownIds()).toEqual([1, 2, 3]))
 
-      await wrapper.find('.mdi-sort-descending').trigger('click')
+      await wrapper.find('.mdi-sort-variant').trigger('click')
 
       await vi.waitFor(() => expect(shownIds()).toEqual([3, 2, 1]))
       expect(getItems).toHaveBeenLastCalledWith(0, PAGE_SIZE, 'on:2019-07-07', 'archiveTime,asc')
       expect(currentQuery()).toMatchObject({ search: 'on:2019-07-07', sort: 'archiveTime,asc' })
+    })
+  })
+
+  describe('the days', () => {
+    const on = (date, ...ids) => ids.map(id => ({ ...makeItem(id), archiveTime: date, creation: '2020-01-01T12:00:00Z' }))
+    const days = () => wrapper.findAll('.item-group').map(day => [
+      day.find('.item-day').exists() ? day.find('.item-day').text() : null,
+      day.findAll('.item-tile').map(tile => Number(tile.attributes('data-id')))
+    ])
+
+    beforeEach(() => {
+      const items = [...on('2019-07-07T12:00:00Z', 1, 2), ...on('2018-03-01T12:00:00Z', 3), ...on(null, 4)]
+      vi.spyOn(carabassa, 'getItems').mockResolvedValue(itemPage(items, 4))
+    })
+
+    it('puts together the items of each one, by the date that orders the list', async () => {
+      await mountDataset()
+
+      await vi.waitFor(() => expect(days()).toEqual([
+        [expect.stringContaining('2019'), [1, 2]],
+        [expect.stringContaining('2018'), [3]],
+        ['No date', [4]]
+      ]))
+    })
+
+    it('has no days when the list is not ordered by a date', async () => {
+      await mountDataset(`/dataset/${DATASET.name}?sort=size,asc`)
+
+      await vi.waitFor(() => expect(days()).toEqual([[null, [1, 2, 3, 4]]]))
+    })
+  })
+
+  describe('a list without items', () => {
+    const button = (text) => wrapper.findAll('.v-btn').find(button => button.text() === text)
+
+    it('says that nothing was found and goes back to all the items', async () => {
+      vi.spyOn(carabassa, 'getItems').mockImplementation(async (page, size, search) =>
+        itemPage(search ? [] : makeItems(1, 3)))
+      await mountDataset(`/dataset/${DATASET.name}?search=person:Nobody`)
+      await vi.waitFor(() => expect(wrapper.text()).toContain('There are no photos or videos for person:Nobody'))
+
+      await button('See all of them').trigger('click')
+
+      await vi.waitFor(() => expect(shownIds()).toEqual([1, 2, 3]))
+      expect(currentQuery().search).toBeUndefined()
+      expect(wrapper.text()).not.toContain('Nothing found')
+    })
+
+    it('offers to upload the first items to an empty dataset', async () => {
+      vi.spyOn(carabassa, 'getItems').mockResolvedValue(itemPage([]))
+      await mountDataset()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('No photos yet'))
+
+      await wrapper.find('.v-empty-state .v-btn').trigger('click')
+
+      await vi.waitFor(() => expect(activeOverlay()?.textContent).toContain('Upload Items'))
+    })
+
+    it('explains how to have favorites', async () => {
+      vi.spyOn(carabassa, 'getFavorites').mockResolvedValue(itemPage([]))
+
+      await mountFavorites()
+
+      await vi.waitFor(() => expect(wrapper.text()).toContain('No favorites yet'))
+    })
+  })
+
+  describe('selecting', () => {
+    it('selects with a click on the photo, instead of opening it, until the user stops', async () => {
+      mockServer(makeItems(1, 3))
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(3))
+      const isSelected = (id) => tile(id).find('.selection-overlay').attributes('aria-checked')
+
+      await wrapper.find('.v-btn[aria-label="Select"]').trigger('click')
+      await tile(1).find('.v-img').trigger('click')
+      await tile(2).find('.v-img').trigger('click')
+      await tile(2).find('.v-img').trigger('click')
+
+      expect([1, 2, 3].map(isSelected)).toEqual(['true', 'false', 'false'])
+      expect(wrapper.text()).toContain('1 selected')
+      expect(activeOverlay()).toBeNull()
+
+      await wrapper.find('.v-btn[aria-label="Stop selecting"]').trigger('click')
+      expect(isSelected(1)).toBe('false')
+      await tile(1).find('.v-img').trigger('click')
+      await vi.waitFor(() => expect(overlayTitle()).toBe('photo-1.jpg'))
     })
   })
 
@@ -513,6 +600,48 @@ describe('Item list', () => {
     })
   })
 
+  describe('deleting in the viewer', () => {
+    const deleteViewed = async () => {
+      document.querySelector('.overlay-card .v-btn[aria-label="Delete"]').click()
+      await vi.waitFor(() => expect(activeDialogButton('Delete')).toBeTruthy())
+      activeDialogButton('Delete').click()
+    }
+
+    it('goes on with the next item, or with the previous one at the end, and closes after the last', async () => {
+      const { storedIds } = mockServer(makeItems(1, 3))
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(3))
+      await tile(2).find('.v-img').trigger('click')
+      await vi.waitFor(() => expect(overlayTitle()).toBe('photo-2.jpg'))
+
+      await deleteViewed()
+      await vi.waitFor(() => expect(overlayTitle()).toBe('photo-3.jpg'))
+      await vi.waitFor(() => expect(activeDialogButton('Delete')).toBeUndefined())
+      await deleteViewed()
+      await vi.waitFor(() => expect(overlayTitle()).toBe('photo-1.jpg'))
+      await vi.waitFor(() => expect(activeDialogButton('Delete')).toBeUndefined())
+      await deleteViewed()
+
+      await vi.waitFor(() => expect(activeOverlay()).toBeNull())
+      expect(storedIds()).toEqual([])
+    })
+
+    it('does not change the item with the keys while it asks', async () => {
+      mockServer(makeItems(1, 3))
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(3))
+      await tile(2).find('.v-img').trigger('click')
+      await vi.waitFor(() => expect(overlayTitle()).toBe('photo-2.jpg'))
+      document.querySelector('.overlay-card .v-btn[aria-label="Delete"]').click()
+      await vi.waitFor(() => expect(activeDialogButton('Delete')).toBeTruthy())
+
+      pressKey('ArrowRight')
+
+      await flushPromises()
+      expect(document.querySelector('.overlay-card .v-card-title').textContent).toBe('photo-2.jpg')
+    })
+  })
+
   describe('deleting an item', () => {
     it('takes out of the list the deleted item, although the user is asked about another one meanwhile', async () => {
       const { deleteItem } = mockServer(makeItems(1, 3))
@@ -618,7 +747,7 @@ describe('Item list', () => {
       expect(notification()).toContain('Failed to delete 1 of 3 items: The disk is read-only')
       expect(wrapper.text()).toContain('2 found')
       expect(wrapper.text()).toContain('Delete (1)')
-      expect(tile(2).find('.mdi-checkbox-marked').exists()).toBe(true)
+      expect(tile(2).find('.selection-overlay').attributes('aria-checked')).toBe('true')
       expect(activeDialogButton('Delete')).toBeUndefined()
     })
   })
@@ -640,6 +769,44 @@ describe('Item list', () => {
       await vi.waitFor(() => expect(shownIds()).toEqual([1, 3]))
       expect(deleteItemTag).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }), 102)
       expect(wrapper.text()).toContain('2 found')
+    })
+
+    it('takes an unmarked item off the list although the viewer already shows the next one', async () => {
+      let answer
+      const favorites = makeItems(1, 3).map(item => ({ ...item, favorite: true }))
+      vi.spyOn(carabassa, 'getFavorites').mockResolvedValue(itemPage(favorites, 3))
+      vi.spyOn(carabassa, 'getItem').mockImplementation(async (item) => ({
+        ...item,
+        tags: [{ id: 100 + item.id, name: 'favorite', value: 'alice' }]
+      }))
+      const deleteItemTag = vi.spyOn(carabassa, 'deleteItemTag')
+        .mockReturnValue(new Promise((resolve) => { answer = resolve }))
+      await mountFavorites()
+      await vi.waitFor(() => expect(shownIds()).toEqual([1, 2, 3]))
+      await tile(2).find('a').trigger('click')
+      await vi.waitFor(() => expect(overlayTitle()).toBe('photo-2.jpg'))
+      document.querySelector('.overlay-card .v-btn[aria-label="Remove favorite"]').click()
+      await vi.waitFor(() => expect(deleteItemTag).toHaveBeenCalled())
+      pressKey('ArrowRight')
+      await vi.waitFor(() => expect(overlayTitle()).toBe('photo-3.jpg'))
+
+      answer()
+
+      await vi.waitFor(() => expect(shownIds()).toEqual([1, 3]))
+      expect(overlayTitle()).toBe('photo-3.jpg')
+    })
+
+    it('copies the link of an item, which can be of any dataset', async () => {
+      const writeText = vi.fn().mockResolvedValue()
+      vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({ writeText })
+      vi.spyOn(carabassa, 'getFavorites').mockResolvedValue(itemPage([{ ...makeItem(5), datasetName: 'family' }]))
+      await mountFavorites()
+      await vi.waitFor(() => expect(shownIds()).toEqual([5]))
+
+      await tile(5).find('[aria-label="Copy link"]').trigger('click')
+
+      await vi.waitFor(() => expect(notification()).toContain('Link copied to clipboard'))
+      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/dataset/family/item/5`)
     })
 
     it('loads the next pages, and leaves the dataset chosen for Ask', async () => {

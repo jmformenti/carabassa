@@ -1,44 +1,25 @@
 <template>
-  <v-overlay
+  <v-dialog
     :model-value="modelValue"
-    class="align-center justify-center"
+    fullscreen
+    transition="fade-transition"
     @update:model-value="$emit('update:modelValue', $event)"
   >
-    <v-card
-      v-if="item"
-      class="navigation-card overlay-card"
-    >
+    <v-card v-if="item" theme="dark" rounded="0" class="overlay-card">
       <v-btn
-        v-if="hasPrevious"
-        icon="mdi-chevron-left"
-        variant="elevated"
-        class="nav-btn prev-btn"
-        size="large"
-        @click.stop="$emit('previous')"
+        icon="mdi-close"
+        variant="text"
+        title="Close"
+        aria-label="Close"
+        @click="$emit('update:modelValue', false)"
       />
-      <v-btn
-        v-if="hasNext"
-        icon="mdi-chevron-right"
-        variant="elevated"
-        class="nav-btn next-btn"
-        size="large"
-        @click.stop="$emit('next')"
-      />
-      <v-card-item>
-        <v-card-title>{{ item.filename }}</v-card-title>
-        <v-card-subtitle>{{ formatDate(item.archiveTime) }}</v-card-subtitle>
-        <template #append>
-          <v-btn
-            icon="mdi-close"
-            variant="text"
-            size="small"
-            @click="$emit('update:modelValue', false)"
-          />
-        </template>
-      </v-card-item>
-      <v-card-text
-        class="overlay-content"
-        :class="{ 'overlay-content-image': !isVideo(item) }"
+      <div class="viewer-name">
+        <v-card-title class="pa-0">{{ item.filename }}</v-card-title>
+        <v-card-subtitle class="pa-0">{{ formatDate(item.archiveTime) }}</v-card-subtitle>
+      </div>
+
+      <div
+        class="viewer-media"
         @touchstart.passive="onTouchStart"
         @touchmove.passive="onTouchMove"
         @touchend="onTouchEnd"
@@ -46,25 +27,51 @@
       >
         <video
           v-if="isVideo(item)"
-          class="overlay-video"
+          :key="item.id"
           :src="$carabassa.getItemContentURL(item)"
           controls
           autoplay
         />
+        <!-- The small photo of the list is there until the big one comes -->
         <v-img
           v-else
-          width="500"
-          max-height="65vh"
+          :key="item.id"
           :src="$carabassa.getItemContentURL(item)"
-          class="overlay-image"
-          @click="$emit('update:modelValue', false)" 
+          :lazy-src="$carabassa.getItemThumbnailURL(item)"
+          :alt="item.filename"
+          eager
         />
-      </v-card-text>
-      <v-card-actions class="overlay-actions">
-        <v-spacer />
-      </v-card-actions>
+        <v-btn
+          v-if="hasPrevious"
+          icon="mdi-chevron-left"
+          rounded="circle"
+          class="nav-btn prev-btn"
+          title="Previous"
+          aria-label="Previous"
+          @click="$emit('previous')"
+        />
+        <v-btn
+          v-if="hasNext"
+          icon="mdi-chevron-right"
+          rounded="circle"
+          class="nav-btn next-btn"
+          title="Next"
+          aria-label="Next"
+          @click="$emit('next')"
+        />
+      </div>
+
+      <div class="viewer-actions">
+        <ItemActions
+          :item="item"
+          :deletable="deletable"
+          with-details
+          @delete="$emit('delete', $event)"
+          @toggle-favorite="$emit('toggle-favorite', $event)"
+        />
+      </div>
     </v-card>
-  </v-overlay>
+  </v-dialog>
 </template>
 
 <script setup>
@@ -86,10 +93,14 @@ const props = defineProps({
   hasNext: {
     type: Boolean,
     default: false
+  },
+  deletable: {
+    type: Boolean,
+    default: false
   }
 })
 
-const emit = defineEmits(['update:modelValue', 'previous', 'next'])
+const emit = defineEmits(['update:modelValue', 'previous', 'next', 'delete', 'toggle-favorite'])
 
 const touchState = ref({
   active: false,
@@ -103,7 +114,8 @@ const swipeThreshold = 50
 const swipeAngleRatio = 1.5
 
 const onTouchStart = (event) => {
-  if (!event.touches || event.touches.length !== 1) return
+  // with the photo enlarged, the finger moves it
+  if (!event.touches || event.touches.length !== 1 || window.visualViewport.scale > 1) return
   const touch = event.touches[0]
   touchState.value = {
     active: true,
@@ -128,6 +140,10 @@ const onTouchEnd = () => {
 
   const deltaX = lastX - startX
   const deltaY = lastY - startY
+  if (deltaY > swipeThreshold * 2 && deltaY > Math.abs(deltaX) * swipeAngleRatio) {
+    emit('update:modelValue', false)
+    return
+  }
   if (Math.abs(deltaX) < swipeThreshold) return
   if (Math.abs(deltaX) < Math.abs(deltaY) * swipeAngleRatio) return
 
@@ -144,83 +160,75 @@ const onTouchCancel = () => {
 </script>
 
 <style scoped>
-.navigation-card {
-  overflow: visible !important;
-}
 .overlay-card {
-  max-width: 90vw;
-  max-height: 90vh;
-  width: 100%;
+  display: grid !important;
+  grid-template:
+    "close name  actions" auto
+    "media media media" minmax(0, 1fr)
+    / auto minmax(0, 1fr) auto;
+  align-items: center;
+  height: 100%;
+  background: #000;
+}
+.overlay-card > .v-btn {
+  margin: 8px;
+}
+.viewer-name .v-card-title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.viewer-media {
+  grid-area: media;
+  position: relative;
   display: flex;
-  flex-direction: column;
-  border-radius: 20px !important;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 10px 30px rgba(0,0,0,0.4) !important;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
 }
-.overlay-content {
-  overflow: auto;
-  min-height: 0;
-  flex: 1 1 auto;
-  background-color: #000;
+.viewer-media .v-img {
+  height: 100%;
 }
-.overlay-content-image {
-  padding: 0 !important;
-  background-color: transparent !important;
+.viewer-media video {
+  max-width: 100%;
+  max-height: 100%;
 }
-.overlay-image {
-  width: 100%;
-  max-width: 90vw;
-  display: block;
-  box-shadow: none !important;
-  background-color: transparent !important;
-}
-.overlay-actions {
-  border-top: none !important;
-  box-shadow: none !important;
-  background-color: rgba(var(--v-theme-surface), 0.85);
-  backdrop-filter: blur(10px);
-  border-bottom-left-radius: 20px !important;
-  border-bottom-right-radius: 20px !important;
+.viewer-actions {
+  grid-area: actions;
+  display: flex;
+  padding-inline: 8px;
 }
 .nav-btn {
   position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 10;
-  background-color: rgba(0, 0, 0, 0.4) !important;
-  color: white !important;
-  border-radius: 50%;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  border: 1px solid rgba(255, 255, 255, 0.2) !important;
-}
-.nav-btn:hover {
-  background-color: rgba(var(--v-theme-primary), 0.9) !important;
-  transform: translateY(-50%) scale(1.15);
-  box-shadow: 0 0 15px rgba(var(--v-theme-primary), 0.5);
+  top: calc(50% - 24px);
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
 }
 .prev-btn {
-  left: -80px;
+  left: 12px;
 }
 .next-btn {
-  right: -80px;
+  right: 12px;
 }
-.overlay-video {
-  width: 100%;
-  max-width: 900px;
-  max-height: 70vh;
-  display: block;
-}
-@media (max-width: 1024px) {
+
+/* In a phone the actions are at the bottom, near the thumb, and the next photo comes with the
+   finger: the buttons are smaller, for the ones who do not know it */
+@media (max-width: 599px) {
+  .overlay-card {
+    grid-template:
+      "close name" auto
+      "media media" minmax(0, 1fr)
+      "actions actions" auto
+      / auto minmax(0, 1fr);
+  }
+  .viewer-actions {
+    justify-content: space-around;
+    padding-block: 8px;
+  }
   .prev-btn {
-    left: 8px;
+    left: 4px;
   }
   .next-btn {
-    right: 8px;
-  }
-  .nav-btn {
-    background-color: rgba(0, 0, 0, 0.6) !important;
+    right: 4px;
   }
 }
 </style>

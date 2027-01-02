@@ -29,10 +29,10 @@ describe('ItemSearch', () => {
     expect(wrapper.emitted('search')).toHaveLength(1)
   })
 
-  it('searches when the send icon is clicked', async () => {
+  it('searches when the magnifier is clicked', async () => {
     await mountSearch()
 
-    await wrapper.find('.mdi-send').trigger('click')
+    await wrapper.find('.mdi-magnify').trigger('click')
 
     expect(wrapper.emitted('search')).toHaveLength(1)
   })
@@ -50,6 +50,87 @@ describe('ItemSearch', () => {
     await nextTick()
 
     expect(events).toEqual([['update:modelValue', null], ['search']])
+  })
+
+  describe('filters', () => {
+    const TAG_INFOS = [
+      { tagName: 'place', type: 'STRING', description: 'Where it was taken', showInHelp: true },
+      { tagName: 'race', alias: 'race name', type: 'STRING', description: 'The race', showInHelp: true },
+      { tagName: 'meta.camera', type: 'STRING', description: 'The camera', showInHelp: false }
+    ]
+    const options = () => [...document.querySelectorAll('.v-overlay--active .v-list-item')]
+    const names = () => options().map(option => option.querySelector('.v-list-item-title')?.textContent.trim())
+    const input = () => wrapper.find('#search-input').element
+
+    const choose = async (name) => {
+      await wrapper.find('.v-btn[aria-label="Filters"]').trigger('click')
+      await vi.waitFor(() => expect(names()).toContain(name))
+      options()[names().indexOf(name)].click()
+      await nextTick()
+      await nextTick()
+    }
+
+    beforeEach(() => {
+      vi.spyOn(useNuxtApp().$carabassa, 'getItemTagValues').mockResolvedValue(['Girona', 'Reus'])
+    })
+
+    it('has the ones of the dates, the types and the tags to show', async () => {
+      await mountSearch({}, TAG_INFOS)
+
+      await wrapper.find('.v-btn[aria-label="Filters"]').trigger('click')
+
+      await vi.waitFor(() => expect(names()).toEqual([
+        'A day, a month or a year', 'From a date', 'Until a date', 'Only photos', 'Only videos', 'Where it was taken', 'The race'
+      ]))
+    })
+
+    it('writes the one of a tag after the text, and waits for its value, which it offers', async () => {
+      await mountSearch({ modelValue: 'on:2026' }, TAG_INFOS)
+
+      await choose('Where it was taken')
+
+      expect(input().value).toBe('on:2026 place:')
+      expect(document.activeElement).toBe(input())
+      expect(wrapper.emitted('search')).toBeUndefined()
+      await vi.waitFor(() => expect(names()).toEqual(['Girona', 'Reus']))
+      // the menu that closes must not close this one, which Vuetify does a moment later
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(names()).toEqual(['Girona', 'Reus'])
+    })
+
+    it('quotes the name of a tag that has spaces', async () => {
+      await mountSearch({}, TAG_INFOS)
+
+      await choose('The race')
+
+      expect(input().value).toBe('"race name":')
+    })
+
+    it('searches at once by the type, which takes the place of the other one', async () => {
+      await mountSearch({ modelValue: 'type:I place:Reus' }, TAG_INFOS)
+
+      await choose('Only videos')
+
+      expect(input().value).toBe('place:Reus type:V')
+      expect(wrapper.emitted('search')).toHaveLength(1)
+    })
+  })
+
+  describe('order', () => {
+    it('searches again with the order that is chosen', async () => {
+      await mountSearch({ sortField: 'archiveTime' }, [{ tagName: 'race.km', alias: 'km', sortable: true }])
+
+      await wrapper.find('.v-btn[aria-label="Order by Date"]').trigger('click')
+      const option = await vi.waitFor(() => {
+        const found = [...document.querySelectorAll('.v-overlay--active .v-list-item')].find(item => item.textContent.trim() === 'km')
+        expect(found).toBeTruthy()
+        return found
+      })
+      option.click()
+
+      await vi.waitFor(() => expect(wrapper.emitted('search')).toHaveLength(1))
+      expect(wrapper.emitted('update:sortField')).toEqual([['race.km']])
+    })
   })
 
   describe('suggestions of values that contain quotes', () => {

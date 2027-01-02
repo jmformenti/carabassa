@@ -55,8 +55,8 @@ describe('Ask page', () => {
   const pressEnter = () => questionField().trigger('keydown', { key: 'Enter' })
   const errorAlert = () => wrapper.find('.v-alert')
 
-  const tile = (id) => wrapper.find(`.v-col[title^="${id} -"]`)
-  const shownIds = () => wrapper.findAll('.v-col[title]').map(tile => Number(tile.attributes('title').split(' - ')[0]))
+  const tile = (id) => wrapper.find(`.item-tile[data-id="${id}"]`)
+  const shownIds = () => wrapper.findAll('.item-tile').map(tile => Number(tile.attributes('data-id')))
 
   const activeOverlay = () => document.querySelector('.v-overlay--active')
   const overlayTitle = () => document.querySelector('.v-overlay--active .overlay-card .v-card-title')?.textContent.trim()

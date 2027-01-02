@@ -9,7 +9,6 @@
             <ItemActions
               :item="item"
               @delete="deleteItemDialog = true"
-              @copy-link="copyLink"
             />
           </div>
         </v-col>
@@ -126,15 +125,6 @@
     <div v-else class="d-flex justify-center align-center fill-height" style="min-height: 50vh;">
       <v-progress-circular indeterminate color="primary" size="64" />
     </div>
-
-    <v-snackbar
-      v-model="snackbar"
-      :timeout="2000"
-      color="primary"
-      location="top"
-    >
-      Link copied to clipboard
-    </v-snackbar>
   </div>
 </template>
 
@@ -146,11 +136,9 @@ const route = useRoute()
 const router = useRouter()
 const { $carabassa, $notification } = useNuxtApp()
 const datasetStore = useDatasetStore()
-const { copyItemLink } = useItemActions()
 
 const item = ref(null)
 const error = ref(null)
-const snackbar = ref(false)
 
 const tagInfos = ref([])
 const publicTagInfos = ref([])
@@ -238,15 +226,6 @@ const filterByTag = (tag) => {
     path: `/dataset/${route.params.name}`,
     query: { search: buildTagSearch(getTagDisplayName(tag.name), tag.value) }
   })
-}
-
-const copyLink = async () => {
-  const copied = await copyItemLink({
-    datasetName: route.params.name,
-    itemId: item.value.id,
-    fallbackUrl: window.location.href
-  })
-  if (copied) snackbar.value = true
 }
 
 const deleteItem = async () => {
