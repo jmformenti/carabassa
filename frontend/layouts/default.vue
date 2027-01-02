@@ -16,7 +16,7 @@
           Your session will expire soon. Do you want to continue?
         </v-card-text>
         <v-card-actions>
-          <v-btn @click="handleLogout">Logout</v-btn>
+          <v-btn @click="logout">Logout</v-btn>
           <v-btn
             color="primary"
             variant="flat"
@@ -34,6 +34,7 @@
 
 <script>
 import { useAuthStore } from '~/stores/auth'
+import { getLoginPath } from '~/utils/loginUtils'
 
 export default {
   setup () {
@@ -74,12 +75,15 @@ export default {
 
   methods: {
     logout () {
+      this.sessionDialog = false
       this.authStore.logout()
       this.$router.push('/login')
     },
-    handleLogout () {
+    // The user did not ask for it: after the login, it goes on to the same page
+    expireSession () {
       this.sessionDialog = false
-      this.logout()
+      this.authStore.logout()
+      this.$router.replace(getLoginPath(this.$route.fullPath))
     },
 
     async initDataset () {
@@ -142,7 +146,7 @@ export default {
       const now = Date.now()
       const msUntilExp = expMs - now
       if (msUntilExp <= 0) {
-        this.handleLogout()
+        this.expireSession()
         return
       }
 
@@ -152,7 +156,7 @@ export default {
       }, warningMs)
 
       this.sessionExpiryTimeout = setTimeout(() => {
-        this.handleLogout()
+        this.expireSession()
       }, msUntilExp)
     },
 
@@ -165,7 +169,7 @@ export default {
         this.sessionDialog = false
         this.scheduleSessionWarning()
       } catch {
-        this.handleLogout()
+        this.expireSession()
       } finally {
         this.refreshingSession = false
       }

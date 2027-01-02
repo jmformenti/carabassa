@@ -114,6 +114,14 @@ describe('ItemSearch', () => {
       expect(input().value).toBe('place:Reus type:V')
       expect(wrapper.emitted('search')).toHaveLength(1)
     })
+
+    it('leaves the text in quotes as it is, although it looks like a type', async () => {
+      await mountSearch({ modelValue: String.raw`place:"the \"old type:V\" one" type:I` }, TAG_INFOS)
+
+      await choose('Only videos')
+
+      expect(input().value).toBe(String.raw`place:"the \"old type:V\" one" type:V`)
+    })
   })
 
   describe('order', () => {

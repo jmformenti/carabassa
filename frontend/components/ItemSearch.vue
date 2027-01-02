@@ -240,8 +240,10 @@ const selectSortField = async (field) => {
 const addFilter = async ({ text }) => {
   filterMenu.value = false
   const isComplete = !text.endsWith(':')
-  const written = (searchString.value || '').replace(isComplete ? /(^|\s)type:\S*/g : '', '').trim()
-  searchString.value = [written, text].filter(Boolean).join(' ')
+  let written = searchString.value || ''
+  // it takes the place of the other type, but the text in quotes is not touched
+  if (isComplete) written = written.replace(/("(?:[^"\\]|\\.)*")|(?:^|\s)type:\S*/g, (_, quoted) => quoted ?? '')
+  searchString.value = [written.trim(), text].filter(Boolean).join(' ')
   await nextTick()
   if (isComplete) {
     onSearch()

@@ -47,9 +47,10 @@ describe('itemUtils', () => {
   describe('groupByDay', () => {
     it('puts together the items of the same day, without changing their order', () => {
       const items = [
-        { id: 3, archiveTime: '2026-08-15T18:00:00Z' },
-        { id: 1, archiveTime: '2026-08-15T10:00:00Z' },
-        { id: 2, archiveTime: '2026-08-14T12:00:00Z' },
+        // without a time zone, they are in the one of the computer
+        { id: 3, archiveTime: '2026-08-15T18:00:00' },
+        { id: 1, archiveTime: '2026-08-15T10:00:00' },
+        { id: 2, archiveTime: '2026-08-14T12:00:00' },
         { id: 4, archiveTime: null },
         { id: 5, archiveTime: null }
       ]

@@ -326,6 +326,21 @@ describe('Item list', () => {
       await tile(1).find('.v-img').trigger('click')
       await vi.waitFor(() => expect(overlayTitle()).toBe('photo-1.jpg'))
     })
+
+    it('does not change the star, which then only says that it is a favorite', async () => {
+      mockServer(makeItems(1, 3).map(item => ({ ...item, favorite: true })))
+      const getItem = vi.spyOn(carabassa, 'getItem').mockResolvedValue({})
+      vi.spyOn(carabassa, 'addItemTag').mockResolvedValue({ id: 14 })
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(3))
+
+      await wrapper.find('.v-btn[aria-label="Select"]').trigger('click')
+      // as with the keyboard: the mouse does not get to it
+      tile(1).find('.favorite-overlay').element.click()
+
+      await flushPromises()
+      expect(getItem).not.toHaveBeenCalled()
+    })
   })
 
   describe('search errors', () => {
@@ -692,6 +707,19 @@ describe('Item list', () => {
 
       await vi.waitFor(() => expect(activeOverlay()).toBeNull())
       expect(storedIds()).toEqual([])
+    })
+
+    it('goes on with the next item although it was not loaded yet', async () => {
+      mockServer(makeItems(1, 30))
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(PAGE_SIZE))
+      await tile(24).find('.v-img').trigger('click')
+      await vi.waitFor(() => expect(overlayTitle()).toBe('photo-24.jpg'))
+
+      await deleteViewed()
+
+      await vi.waitFor(() => expect(overlayTitle()).not.toBe('photo-24.jpg'))
+      expect(overlayTitle()).toBe('photo-25.jpg')
     })
 
     it('does not change the item with the keys while it asks', async () => {

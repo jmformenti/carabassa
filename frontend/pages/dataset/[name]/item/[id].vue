@@ -154,7 +154,9 @@ const router = useRouter()
 const { $carabassa, $notification } = useNuxtApp()
 const datasetStore = useDatasetStore()
 const { isFavorite } = useItemActions()
-const { index, totalItems, isInList, hasPrevious, hasNext, openPrevious, openNext } = useListNeighbours()
+const {
+  index, totalItems, isInList, hasPrevious, hasNext, openPrevious, openNext, markFavorite
+} = useListNeighbours()
 
 const item = ref(null)
 const error = ref(null)
@@ -223,6 +225,7 @@ onMounted(() => {
 
 watch(() => [route.params.name, route.params.id], () => {
   drawing.value = false
+  newBox.value = null
   fetchItem()
 })
 
@@ -264,7 +267,7 @@ const filterByTag = (tag) => {
   })
 }
 
-const onToggleFavorite = (changedItem) => datasetStore.setListItemFavorite(changedItem.id, isFavorite(changedItem))
+const onToggleFavorite = (changedItem) => markFavorite(changedItem.id, isFavorite(changedItem))
 
 // An item that was opened with a link comes from nowhere: then, to the list of its dataset
 const goBack = () => {

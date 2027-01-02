@@ -617,14 +617,15 @@ describe('Item detail page', () => {
     const shownName = () => wrapper.find('h2').text()
     const pressKey = (key, options) => window.dispatchEvent(new KeyboardEvent('keydown', { key, ...options }))
 
-    const openFromTheList = async (ids, totalItems = ids.length) => {
+    const openFromTheList = async (ids, totalItems = ids.length, listState = {}) => {
       useDatasetStore().setListState({
         datasetName: DATASET.name,
         searchString: 'km:42',
         sort: 'size,asc',
         items: ids.map(named),
         totalItems,
-        searched: true
+        searched: true,
+        ...listState
       })
       vi.spyOn(carabassa, 'getItem').mockImplementation(async ({ id }) => named(Number(id)))
       await mountPage()
@@ -709,6 +710,76 @@ describe('Item detail page', () => {
       expect(shownName()).toBe('photo-6.jpg')
     })
 
+    it('do not bring back the user, who left while they were loading', async () => {
+      let answer
+      vi.spyOn(carabassa, 'getItems').mockReturnValue(new Promise((resolve) => { answer = resolve }))
+      const ids = Array.from({ length: PAGE_SIZE }, (_, index) => index + 101).with(-1, 6)
+      await openFromTheList(ids, PAGE_SIZE + 1)
+      await button('Next').trigger('click')
+      await navigateTo('/user')
+      const replace = vi.spyOn(useRouter(), 'replace')
+
+      answer({
+        _embedded: { itemRepresentationList: [named(200)] },
+        page: { size: PAGE_SIZE, totalElements: PAGE_SIZE + 1, totalPages: 2, number: 1 }
+      })
+
+      await flushPromises()
+      expect(replace).not.toHaveBeenCalled()
+      expect(currentPath()).toBe('/user')
+    })
+
+    it.each([
+      ['this one', PAGE_SIZE],
+      ['one before it', PAGE_SIZE - 1]
+    ])('do not skip any favorite after taking the mark off %s', async (_, position) => {
+      const ids = Array.from({ length: PAGE_SIZE + 2 }, (_, index) => index + 101).with(position - 1, 6)
+      let favorites = ids.map(named)
+      vi.spyOn(carabassa, 'getFavorites').mockImplementation(async (page, size) => ({
+        _embedded: { itemRepresentationList: favorites.slice(page * size, (page + 1) * size) },
+        page: { size, totalElements: favorites.length, totalPages: 2, number: page }
+      }))
+      vi.spyOn(carabassa, 'deleteItemTag').mockImplementation(async ({ id }) => {
+        favorites = favorites.filter(item => item.id !== id)
+      })
+      await openFromTheList(ids.slice(0, PAGE_SIZE), ids.length, { isFavorites: true })
+      vi.spyOn(carabassa, 'getItem').mockImplementation(async ({ id }) =>
+        ({ ...named(Number(id)), tags: [{ id: 14, name: 'favorite', value: 'alice' }] }))
+      wrapper.unmount()
+      await mountPage()
+      await vi.waitFor(() => expect(wrapper.find('.v-btn[aria-label="Remove favorite"]').exists()).toBe(true))
+
+      await wrapper.find('.v-btn[aria-label="Remove favorite"]').trigger('click')
+      await vi.waitFor(() => expect(favorites).toHaveLength(ids.length - 1))
+      for (const id of ids.slice(position)) {
+        await button('Next').trigger('click')
+        await vi.waitFor(() => expect(shownName()).not.toBe(`photo-${ids[ids.indexOf(id) - 1]}.jpg`))
+        expect(shownName()).toBe(`photo-${id}.jpg`)
+      }
+      expect(button('Next').attributes('disabled')).toBeDefined()
+    })
+
+    it('do not take the region that was drawn in this one', async () => {
+      await openFromTheList([5, 6, 7])
+      const photo = wrapper.find('img.media-content')
+      vi.spyOn(photo.element, 'naturalWidth', 'get').mockReturnValue(400)
+      vi.spyOn(photo.element, 'naturalHeight', 'get').mockReturnValue(300)
+      vi.spyOn(photo.element.parentElement, 'getBoundingClientRect')
+        .mockReturnValue({ left: 0, top: 0, width: 400, height: 300 })
+      await photo.trigger('load')
+      await photo.trigger('mousedown', { clientX: 100, clientY: 50 })
+      await photo.trigger('mouseup', { clientX: 200, clientY: 100 })
+      await vi.waitFor(() => expect(activeDialog()?.textContent).toContain('X: 100'))
+      activeDialog().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await vi.waitFor(() => expect(activeDialog()).toBeUndefined())
+
+      await button('Next').trigger('click')
+      await vi.waitFor(() => expect(shownName()).toBe('photo-7.jpg'))
+      await openAddTagDialog()
+
+      expect(activeDialog().textContent).toContain('The whole photo')
+    })
+
     it('are not offered when the item was opened with a link', async () => {
       await mountWithItem()
 
@@ -775,6 +846,25 @@ describe('Item detail page', () => {
       await vi.waitFor(() => expect(back).toHaveBeenCalledTimes(1))
       expect(deleteItem).toHaveBeenCalledTimes(1)
       expect(deleteItem).toHaveBeenCalledWith(expect.objectContaining({ id: 6, datasetId: DATASET.id }))
+    })
+
+    it('cannot be cancelled once it has begun', async () => {
+      let answer
+      vi.spyOn(carabassa, 'deleteItem').mockReturnValue(new Promise((resolve) => { answer = resolve }))
+      await mountWithItem()
+      const back = comeFrom(`/dataset/${DATASET.name}`)
+      await openDeleteItemDialog()
+      dialogButton('Delete').click()
+      await flushPromises()
+
+      dialogButton('Cancel').click()
+      activeDialog().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await flushPromises()
+      expect(activeDialog()).toBeDefined()
+
+      answer()
+      await vi.waitFor(() => expect(back).toHaveBeenCalledTimes(1))
+      await vi.waitFor(() => expect(activeDialog()).toBeUndefined())
     })
 
     it('is not in the list when going back to it', async () => {

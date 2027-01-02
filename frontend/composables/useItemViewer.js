@@ -1,7 +1,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 
 // The item opened over a list of `useItemPages`, and how to go from one to another
-export const useItemViewer = ({ items, hasMore, loadMore }) => {
+export const useItemViewer = ({ items, hasMore, loadMore, remove }) => {
   const isViewerOpen = ref(false)
   const viewedItem = ref(null)
 
@@ -19,14 +19,22 @@ export const useItemViewer = ({ items, hasMore, loadMore }) => {
   }
 
   const viewNext = async () => {
+    const item = viewedItem.value
     if (index.value === items.value.length - 1) await loadMore()
-    if (index.value < items.value.length - 1) viewedItem.value = items.value[index.value + 1]
+    // the user may have gone to another one while more were loading
+    if (viewedItem.value !== item || index.value === -1) return
+    viewedItem.value = items.value[index.value + 1] ?? item
   }
 
-  // Before an item is taken out of the list: the viewer goes on with the one that comes after it
-  const leaveItem = (item) => {
-    if (viewedItem.value !== item) return
-    const neighbour = items.value[index.value + 1] ?? items.value[index.value - 1]
+  // Takes an item out of the list: the viewer goes on with the one that comes after it
+  const removeItem = async (item) => {
+    const isViewed = viewedItem.value === item
+    const position = index.value
+    remove([item.id])
+    if (!isViewed) return
+    // the one that comes after it may not be loaded yet
+    if (position === items.value.length) await loadMore()
+    const neighbour = items.value[position] ?? items.value.at(-1)
     if (neighbour) viewedItem.value = neighbour
     else isViewerOpen.value = false
   }
@@ -47,5 +55,5 @@ export const useItemViewer = ({ items, hasMore, loadMore }) => {
   })
   onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
 
-  return { isViewerOpen, viewedItem, hasPrevious, hasNext, viewItem, viewPrevious, viewNext, leaveItem }
+  return { isViewerOpen, viewedItem, hasPrevious, hasNext, viewItem, viewPrevious, viewNext, removeItem }
 }

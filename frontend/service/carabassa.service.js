@@ -1,5 +1,6 @@
 import { $fetch } from 'ofetch'
 import { useRuntimeConfig } from '#imports'
+import { getLoginPath } from '~/utils/loginUtils'
 
 export class CarabassaService {
   constructor(datasetStore, authStore) {
@@ -31,8 +32,9 @@ export class CarabassaService {
     if (this.authStore) {
       this.authStore.logout()
     }
-    if (typeof window !== 'undefined') {
-      window.location.href = '/login'
+    // another request may have already opened it
+    if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+      window.location.replace(getLoginPath(window.location.pathname + window.location.search))
     }
   }
 

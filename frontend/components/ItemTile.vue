@@ -29,6 +29,7 @@
       :class="{ 'favorite-active': isFavorite(item) }"
       :title="isFavorite(item) ? 'Remove favorite' : 'Add favorite'"
       :aria-label="isFavorite(item) ? 'Remove favorite' : 'Add favorite'"
+      :disabled="selecting"
       @click="onFavorite"
     >
       <v-icon :icon="isFavorite(item) ? 'mdi-star' : 'mdi-star-outline'" size="22" />

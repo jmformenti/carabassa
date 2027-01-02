@@ -9,7 +9,7 @@ export const useListNeighbours = () => {
   const datasetStore = useDatasetStore()
 
   const { isFavorites, searchString, sort } = datasetStore.listState
-  const { items, totalItems, hasMore, moreFailed, loadMore } = useItemPages(
+  const { items, totalItems, hasMore, moreFailed, loadMore, remove } = useItemPages(
     (page, size) => isFavorites
       ? $carabassa.getFavorites(page, size, sort)
       : $carabassa.getItems(page, size, searchString, sort),
@@ -29,18 +29,36 @@ export const useListNeighbours = () => {
     if (hasPrevious.value) open(items.value[index.value - 1])
   }
 
-  const openNext = async () => {
-    if (!hasNext.value) return
-    if (index.value === items.value.length - 1) {
-      await loadMore()
-      // The list also has them when the user goes back to it, if it does not have to load again
-      if (datasetStore.listState.items.length > 0) {
-        datasetStore.setListState({ items: [...items.value], totalItems: totalItems.value })
-      }
+  // The ones that are no longer favorites stay in their place until more have to be loaded
+  const unmarkedIds = new Set()
+  const markFavorite = (id, favorite) => {
+    datasetStore.setListItemFavorite(id, favorite)
+    if (isFavorites && !favorite) unmarkedIds.add(id)
+    else unmarkedIds.delete(id)
+  }
+
+  const loadNext = async () => {
+    const knownIds = new Set(items.value.map(({ id }) => id))
+    const { fullPath } = router.currentRoute.value
+    // the next pages of the server begin without them
+    if (unmarkedIds.size > 0) remove([...unmarkedIds])
+    unmarkedIds.clear()
+    await loadMore()
+    // the user may have gone to another page meanwhile
+    if (router.currentRoute.value.fullPath !== fullPath) return
+    // The list also has them when the user goes back to it, if it does not have to load again
+    if (datasetStore.listState.items.length > 0) {
+      datasetStore.setListState({ items: [...items.value], totalItems: totalItems.value })
     }
-    const next = items.value[index.value + 1]
+    const next = items.value.find(({ id }) => !knownIds.has(id))
     if (next) open(next)
     else if (moreFailed.value) $notification.alert('Could not load the next one')
+  }
+
+  const openNext = () => {
+    if (!hasNext.value) return
+    if (index.value < items.value.length - 1) open(items.value[index.value + 1])
+    else loadNext()
   }
 
   const onKeyDown = ({ key, target, altKey, ctrlKey, metaKey }) => {
@@ -52,5 +70,5 @@ export const useListNeighbours = () => {
   onMounted(() => window.addEventListener('keydown', onKeyDown))
   onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
 
-  return { index, totalItems, isInList, hasPrevious, hasNext, openPrevious, openNext }
+  return { index, totalItems, isInList, hasPrevious, hasNext, openPrevious, openNext, markFavorite }
 }

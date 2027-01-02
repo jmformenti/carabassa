@@ -220,8 +220,8 @@ const {
 )
 
 const {
-  isViewerOpen, viewedItem, hasPrevious, hasNext, viewItem, viewPrevious, viewNext, leaveItem
-} = useItemViewer({ items, hasMore, loadMore })
+  isViewerOpen, viewedItem, hasPrevious, hasNext, viewItem, viewPrevious, viewNext, removeItem
+} = useItemViewer({ items, hasMore, loadMore, remove })
 
 // Only the items of the list, although others were selected in a previous search
 const selectedItems = computed(() => items.value.filter(item => selectedIds.value.includes(item.id)))
@@ -313,8 +313,7 @@ const deleteItem = async () => {
   try {
     await $carabassa.deleteItem(item)
     deleteDialog.value = false
-    leaveItem(item)
-    remove([item.id])
+    removeItem(item)
   } catch (err) {
     console.error('Error deleting item:', err)
     $notification.alert('Failed to delete item: ' + (err.message || 'Unknown error'))
@@ -336,10 +335,7 @@ const stopSelecting = () => {
 }
 
 const onToggleFavorite = (item) => {
-  if (props.favorites && !isFavorite(item)) {
-    leaveItem(item)
-    remove([item.id])
-  }
+  if (props.favorites && !isFavorite(item)) removeItem(item)
 }
 
 const confirmBulkDelete = () => {
