@@ -1,0 +1,101 @@
+:root {
+  --v-font-body: 'Figtree Variable', system-ui, sans-serif;
+  --v-font-heading: var(--v-font-body);
+}
+
+/* The letters of this font do not need the space that Vuetify adds between the ones of its own */
+.v-application,
+.v-overlay-container {
+  [class*='text-body-'],
+  [class*='text-label-'],
+  .v-btn,
+  .v-card-text,
+  .v-list-item-title,
+  .v-list-item-subtitle {
+    letter-spacing: normal;
+  }
+}
+
+.v-application :is(h2, h3) {
+  margin-top: 0;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* The name of a dialog, and its buttons in a comfortable place */
+.v-dialog > .v-overlay__content > .v-card {
+  > .v-card-title {
+    padding: 20px 24px 8px;
+    font-size: 1.25rem;
+    font-weight: 650;
+  }
+
+  .v-card-actions {
+    gap: 8px;
+    padding: 8px 24px 20px;
+  }
+}
+
+/* A page with text and forms is easier to read when it is not as wide as the screen */
+.page-narrow.v-container {
+  max-width: 800px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* The notices of awesome-notifications, with the colours of the theme */
+#awn-toast-container .awn-toast {
+  border-radius: 12px;
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  font-family: var(--v-font-body);
+
+  .awn-toast-wrapper {
+    border: 0;
+    padding: 18px 64px 16px 16px;
+  }
+  .awn-toast-label {
+    font-size: 0.875rem;
+    text-transform: none;
+
+    &::first-letter {
+      text-transform: uppercase;
+    }
+  }
+  .awn-toast-icon .fa {
+    font-size: 28px;
+  }
+  .awn-toast-progress-bar,
+  .awn-toast-progress-bar::after {
+    height: 3px;
+  }
+}
+#awn-toast-container {
+  .awn-toast-success { --toast: var(--v-theme-success); }
+  .awn-toast-alert { --toast: var(--v-theme-error); }
+  .awn-toast-info { --toast: var(--v-theme-info); }
+  .awn-toast-warning { --toast: var(--v-theme-warning); }
+
+  .awn-toast[class*='awn-toast-'] :is(.fa, b) {
+    color: rgb(var(--toast));
+  }
+  .awn-toast[class*='awn-toast-'] .awn-toast-progress-bar::after {
+    background: rgb(var(--toast));
+  }
+}
+
+/* Over the navigation at the bottom */
+@media (max-width: 1144px) {
+  #awn-toast-container {
+    right: 16px;
+    bottom: 80px;
+  }
+}

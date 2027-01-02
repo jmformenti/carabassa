@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { isVideo, formatSize, parseTagValue, formatDate, buildTagSearch } from '~/utils/itemUtils'
+import {
+  isVideo, formatSize, parseTagValue, formatDate, getDatasetPath, getItemPath, buildTagSearch
+} from '~/utils/itemUtils'
 
 describe('itemUtils', () => {
   describe('isVideo', () => {
@@ -22,6 +24,13 @@ describe('itemUtils', () => {
       expect(formatSize(1024)).toBe('1 KB')
       expect(formatSize(1536)).toBe('1.5 KB')
       expect(formatSize(1048576)).toBe('1 MB')
+    })
+  })
+
+  describe('paths of the pages', () => {
+    it('encode the name of the dataset', () => {
+      expect(getDatasetPath('summer 2019')).toBe('/dataset/summer%202019')
+      expect(getItemPath({ datasetName: 'what? #1', id: 7 })).toBe('/dataset/what%3F%20%231/item/7')
     })
   })
 

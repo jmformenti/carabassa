@@ -20,6 +20,10 @@ export const formatDate = (dateString, options = {
   return new Date(dateString).toLocaleDateString(undefined, options)
 }
 
+// The page with the list of a dataset, and the one with all the information of an item
+export const getDatasetPath = (name) => `/dataset/${encodeURIComponent(name)}`
+export const getItemPath = ({ datasetName, id }) => `${getDatasetPath(datasetName)}/item/${id}`
+
 export const parseTagValue = (val) => {
   if (val === null || val === undefined) return ''
   if (typeof val === 'boolean') return val.toString()
