@@ -70,7 +70,7 @@ describe('Item list', () => {
     await input.trigger('keyup', { key: 'Enter' })
   }
 
-  const pressKey = (key) => window.dispatchEvent(new KeyboardEvent('keydown', { key }))
+  const pressKey = (key, init = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key, ...init }))
 
   const notification = () => document.querySelector('#awn-toast-container')?.textContent ?? ''
 
@@ -680,6 +680,61 @@ describe('Item list', () => {
       await vi.waitFor(() => expect(overlayTitle()).toBe('photo-25.jpg'))
       expect(getItems).toHaveBeenLastCalledWith(1, PAGE_SIZE, '', 'archiveTime,desc')
       expect(shownIds()).toHaveLength(30)
+    })
+
+    describe('while the next page is loading', () => {
+      const openLastLoaded = async () => {
+        let release
+        const gate = new Promise(resolve => { release = resolve })
+        vi.spyOn(carabassa, 'getItems').mockImplementation(async (page) => {
+          if (page === 0) return itemPage(makeItems(1, 24), 30, 2)
+          await gate
+          return itemPage(makeItems(25, 30), 30, 2)
+        })
+        await mountDataset()
+        await vi.waitFor(() => expect(shownIds()).toHaveLength(24))
+        await tile(24).find('.v-img').trigger('click')
+        await vi.waitFor(() => expect(overlayTitle()).toBe('photo-24.jpg'))
+        return release
+      }
+
+      it('does not skip an item when the right arrow is pressed twice', async () => {
+        const release = await openLastLoaded()
+
+        pressKey('ArrowRight')
+        pressKey('ArrowRight')
+        release()
+
+        await vi.waitFor(() => expect(overlayTitle()).toBe('photo-25.jpg'))
+        await flushPromises()
+        expect(overlayTitle()).toBe('photo-25.jpg')
+      })
+
+      it('stays on the previous item if the left arrow is pressed after the right one', async () => {
+        const release = await openLastLoaded()
+
+        pressKey('ArrowRight')
+        pressKey('ArrowLeft')
+        release()
+
+        await flushPromises()
+        await vi.waitFor(() => expect(overlayTitle()).toBe('photo-23.jpg'))
+      })
+    })
+
+    it('ignores the arrows pressed with Alt, Ctrl or Cmd', async () => {
+      vi.spyOn(carabassa, 'getItems').mockResolvedValue(itemPage(makeItems(1, 3), 3))
+      await mountDataset()
+      await vi.waitFor(() => expect(shownIds()).toHaveLength(3))
+      await tile(2).find('.v-img').trigger('click')
+      await vi.waitFor(() => expect(overlayTitle()).toBe('photo-2.jpg'))
+
+      pressKey('ArrowRight', { altKey: true })
+      pressKey('ArrowLeft', { ctrlKey: true })
+      pressKey('ArrowRight', { metaKey: true })
+      await flushPromises()
+
+      expect(overlayTitle()).toBe('photo-2.jpg')
     })
   })
 
