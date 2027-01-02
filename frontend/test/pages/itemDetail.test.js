@@ -650,6 +650,21 @@ describe('Item detail page', () => {
       expect(push).not.toHaveBeenCalled()
     })
 
+    it('leave no stale item on the page when the next one cannot be loaded', async () => {
+      await openFromTheList([5, 6, 7])
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      carabassa.getItem.mockImplementation(async ({ id }) => {
+        if (Number(id) === 7) throw new Error('Not Found')
+        return named(Number(id))
+      })
+
+      await button('Next').trigger('click')
+
+      await vi.waitFor(() => expect(wrapper.find('.v-alert').text()).toContain('Failed to load item details.'))
+      expect(wrapper.text()).not.toContain('photo-6.jpg')
+      expect(wrapper.find('.item-header').exists()).toBe(false)
+    })
+
     it('are opened with the arrow keys, but not while writing nor with the ones of the browser', async () => {
       await openFromTheList([5, 6, 7])
 
