@@ -30,6 +30,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
@@ -189,14 +190,16 @@ public class DatasetConcurrencyIT {
         }
         ExecutorService executor = Executors.newFixedThreadPool(8);
         AtomicBoolean uploading = new AtomicBoolean(true);
+        AtomicInteger renamed = new AtomicInteger();
+        List<Throwable> failures = new CopyOnWriteArrayList<>();
         Thread renames = new Thread(() -> {
-            int i = 0;
-            while (uploading.get()) {
-                try {
-                    rename(datasetId, "name" + i++);
-                } catch (Exception e) {
-                    throw new IllegalStateException(e);
+            try {
+                while (uploading.get()) {
+                    rename(datasetId, "name" + renamed.get());
+                    renamed.incrementAndGet();
                 }
+            } catch (Exception | AssertionError e) {
+                failures.add(e);
             }
         });
 
@@ -217,6 +220,8 @@ public class DatasetConcurrencyIT {
         }
 
         // Then
+        assertThat(failures).isEmpty();
+        assertThat(renamed).hasValueGreaterThan(1);
         for (Future<Integer> upload : uploads) {
             mvc.perform(get("/api/dataset/{datasetId}/item/{itemId}/content", datasetId, upload.get()))
                     .andExpect(status().isOk());
