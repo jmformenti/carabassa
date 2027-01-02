@@ -22,7 +22,8 @@ export default defineNuxtRouteMiddleware((to) => {
   }
 
   if (!authStore.isAuthenticated) {
-    return navigateTo('/login')
+    // After the login, it goes on to the page that the visitor wanted
+    return navigateTo({ path: '/login', query: to.path === '/' ? {} : { redirect: to.fullPath } })
   }
 
   // Only ADMIN can access /admin route

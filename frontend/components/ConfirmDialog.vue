@@ -1,29 +1,23 @@
 <template>
   <v-dialog
     v-model="isOpen"
-    max-width="400"
+    max-width="420"
   >
     <v-card>
-      <v-card-title :class="[titleClass, { 'text-center': centered }]">{{ title }}</v-card-title>
+      <v-card-title class="text-wrap">{{ title }}</v-card-title>
       <v-card-text v-if="$slots.default">
         <slot />
       </v-card-text>
       <v-card-actions>
-        <v-spacer />
+        <v-btn @click="isOpen = false">Cancel</v-btn>
         <v-btn
-          :color="color"
-          @click="isOpen = false"
-        >
-          Cancel
-        </v-btn>
-        <v-btn
-          :color="confirmColor"
+          color="error"
+          variant="flat"
           :loading="loading"
           @click="$emit('confirm')"
         >
           {{ confirmText }}
         </v-btn>
-        <v-spacer v-if="centered" />
       </v-card-actions>
     </v-card>
   </v-dialog>
@@ -36,25 +30,9 @@ defineProps({
     type: String,
     required: true
   },
-  titleClass: {
-    type: String,
-    default: ''
-  },
-  centered: {
-    type: Boolean,
-    default: false
-  },
-  color: {
-    type: String,
-    default: 'orange-darken-2'
-  },
   confirmText: {
     type: String,
     default: 'Delete'
-  },
-  confirmColor: {
-    type: String,
-    default: 'orange-darken-2'
   },
   loading: {
     type: Boolean,

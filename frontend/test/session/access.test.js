@@ -33,6 +33,13 @@ describe('Page access', () => {
     }
   )
 
+  it('remembers the page that the visitor wanted, to open it after the login', async () => {
+    await navigateTo('/dataset/photos/item/4?from=link')
+
+    await vi.waitFor(() => expect(currentPath()).toBe('/login'))
+    expect(useRouter().currentRoute.value.query).toEqual({ redirect: '/dataset/photos/item/4?from=link' })
+  })
+
   it('opens the page when the session is only saved in the browser', async () => {
     saveSession({
       token: tokenExpiringAt(Math.floor(Date.now() / 1000) + 3600),

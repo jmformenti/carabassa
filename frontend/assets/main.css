@@ -10,6 +10,7 @@
   [class*='text-label-'],
   .v-btn,
   .v-card-text,
+  .v-input__details,
   .v-list-item-title,
   .v-list-item-subtitle {
     letter-spacing: normal;

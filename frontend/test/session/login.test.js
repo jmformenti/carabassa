@@ -14,8 +14,8 @@ describe('Login page', () => {
   let wrapper
   let fetchMock
 
-  const mountLogin = async () => {
-    wrapper = await mountSuspended(LoginPage, { attachTo: document.body })
+  const mountLogin = async (route = '/login') => {
+    wrapper = await mountSuspended(LoginPage, { route, attachTo: document.body })
     return wrapper
   }
 
@@ -95,6 +95,40 @@ describe('Login page', () => {
     expect(loginCalls()).toHaveLength(1)
     expect(JSON.parse(localStorage.getItem('carabassa_auth'))).toMatchObject({ token: 'h.e30.s' })
     await vi.waitFor(() => expect(useRouter().currentRoute.value.path).toBe('/'))
+  })
+
+  describe('from a page that needs the session', () => {
+    const currentPage = () => useRouter().currentRoute.value.fullPath
+
+    beforeEach(() => {
+      fetchMock.mockImplementation(async () => jsonResponse(200, {
+        token: 'h.e30.s',
+        username: 'alice',
+        role: 'USER',
+        defaultDataset: 'photos'
+      }))
+    })
+
+    it('opens that page after logging in', async () => {
+      await mountLogin(`/login?redirect=${encodeURIComponent('/dataset/family?search=on:2026')}`)
+
+      await fillAndSubmit('alice', 'secret')
+
+      await vi.waitFor(() => expect(currentPage()).toBe('/dataset/family?search=on:2026'))
+    })
+
+    it.each(['//example.org', '/\\example.org', 'https://example.org', 'user'])(
+      'ignores the address %s, which is not one of this application',
+      async (address) => {
+        const push = vi.spyOn(useRouter(), 'push')
+        await mountLogin(`/login?redirect=${encodeURIComponent(address)}`)
+
+        await fillAndSubmit('alice', 'secret')
+
+        await vi.waitFor(() => expect(currentPage()).toBe('/dataset/photos'))
+        expect(push.mock.calls).toEqual([['/dataset/photos']])
+      }
+    )
   })
 
   it('shows an error and stays logged out when the credentials are rejected', async () => {
