@@ -28,7 +28,11 @@ export const useDatasetStore = defineStore('dataset', {
     setListItemFavorite(id, favorite) {
       if (this.listState.isFavorites) this.setListState({ items: [] })
       const item = this.listState.items.find(item => item.id === id)
-      if (item) item.favorite = favorite
+      if (item) {
+        item.favorite = favorite
+        // The tags may have changed elsewhere: toggleFavorite loads them again when it needs them
+        delete item.tags
+      }
     }
   }
 });

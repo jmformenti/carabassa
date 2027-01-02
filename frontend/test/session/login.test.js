@@ -117,16 +117,29 @@ describe('Login page', () => {
       await vi.waitFor(() => expect(currentPage()).toBe('/dataset/family?search=on:2026'))
     })
 
+    it('does not leave the login page in the history', async () => {
+      const push = vi.spyOn(useRouter(), 'push')
+      const replace = vi.spyOn(useRouter(), 'replace')
+      await mountLogin(`/login?redirect=${encodeURIComponent('/dataset/family/item/4')}`)
+
+      await fillAndSubmit('alice', 'secret')
+
+      await vi.waitFor(() => expect(currentPage()).toBe('/dataset/family/item/4'))
+      expect(replace).toHaveBeenCalledWith('/dataset/family/item/4')
+      expect(push).not.toHaveBeenCalled()
+    })
+
     it.each(['//example.org', '/\\example.org', 'https://example.org', 'user'])(
       'ignores the address %s, which is not one of this application',
       async (address) => {
-        const push = vi.spyOn(useRouter(), 'push')
+        const replace = vi.spyOn(useRouter(), 'replace')
         await mountLogin(`/login?redirect=${encodeURIComponent(address)}`)
 
         await fillAndSubmit('alice', 'secret')
 
         await vi.waitFor(() => expect(currentPage()).toBe('/dataset/photos'))
-        expect(push.mock.calls).toEqual([['/dataset/photos']])
+        expect(replace.mock.calls.map(([to]) => to)).not.toContain(address)
+        expect(replace).toHaveBeenLastCalledWith('/dataset/photos')
       }
     )
   })

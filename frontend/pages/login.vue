@@ -66,7 +66,8 @@ async function submitForm() {
   try {
     await authStore.login(username.value, password.value)
     const firstPage = authStore.defaultDataset ? getDatasetPath(authStore.defaultDataset) : '/'
-    await router.push(getWantedPage() ?? firstPage)
+    // replace: the login page must not stay in the history, or the back arrow would return to it
+    await router.replace(getWantedPage() ?? firstPage)
   } catch (error) {
     if (error.response && error.response.status === 401) {
       errorMessage.value = 'Invalid username or password.'

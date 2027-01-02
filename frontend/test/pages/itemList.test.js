@@ -569,6 +569,74 @@ describe('Item list', () => {
       await vi.waitFor(() => expect(activeOverlay()).toBeNull())
     })
 
+    describe('touch gestures', () => {
+      const openSecond = async () => {
+        vi.spyOn(carabassa, 'getItems').mockResolvedValue(itemPage(makeItems(1, 3), 3))
+        await mountDataset()
+        await vi.waitFor(() => expect(shownIds()).toHaveLength(3))
+        await tile(2).find('.v-img').trigger('click')
+        await vi.waitFor(() => expect(overlayTitle()).toBe('photo-2.jpg'))
+      }
+
+      // A finger that goes from (0, 0) to (dx, dy)
+      const swipe = async (dx, dy) => {
+        const media = document.querySelector('.v-overlay--active .viewer-media')
+        const touch = (x, y) => ({ touches: [{ clientX: x, clientY: y }] })
+        const fire = (type, init) => {
+          const event = new Event(type, { bubbles: true, cancelable: true })
+          Object.assign(event, init)
+          media.dispatchEvent(event)
+        }
+        fire('touchstart', touch(100, 100))
+        fire('touchmove', touch(100 + dx, 100 + dy))
+        fire('touchend', { touches: [] })
+        await flushPromises()
+      }
+
+      afterEach(() => {
+        delete window.visualViewport.scale
+      })
+
+      it('closes the viewer with a long swipe down', async () => {
+        await openSecond()
+
+        await swipe(10, 150)
+
+        await vi.waitFor(() => expect(activeOverlay()).toBeNull())
+      })
+
+      it.each([
+        ['short', 10, 60],
+        ['mostly horizontal', 120, 110]
+      ])('does not close the viewer with a %s swipe down', async (_name, dx, dy) => {
+        await openSecond()
+
+        await swipe(dx, dy)
+
+        expect(activeOverlay()).not.toBeNull()
+      })
+
+      it('changes the photo with a horizontal swipe', async () => {
+        await openSecond()
+
+        await swipe(-100, 5)
+        await vi.waitFor(() => expect(overlayTitle()).toBe('photo-3.jpg'))
+        await swipe(100, 5)
+        await vi.waitFor(() => expect(overlayTitle()).toBe('photo-2.jpg'))
+      })
+
+      it('does nothing with a swipe while the photo is zoomed in', async () => {
+        await openSecond()
+        Object.defineProperty(window.visualViewport, 'scale', { value: 2, configurable: true })
+
+        await swipe(-100, 5)
+        await swipe(10, 150)
+
+        expect(overlayTitle()).toBe('photo-2.jpg')
+        expect(activeOverlay()).not.toBeNull()
+      })
+    })
+
     it('stops listening to the keys once closed', async () => {
       const { getItems } = mockServer(makeItems(1, 100))
       await mountDataset()
