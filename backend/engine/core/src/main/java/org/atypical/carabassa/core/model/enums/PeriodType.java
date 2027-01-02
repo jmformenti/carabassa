@@ -5,22 +5,18 @@ import org.springframework.data.util.Pair;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 
 public enum PeriodType {
     DAY, MONTH, YEAR;
 
-    public Pair<Instant, Instant> getPeriodDates(Instant startDate) {
-        ZonedDateTime startOfDay = LocalDate.ofInstant(startDate, ZoneId.of("UTC")).atStartOfDay(ZoneId.of("UTC"));
-        switch (this) {
-            case DAY:
-                return Pair.of(startOfDay.toInstant(), startOfDay.plusDays(1).minusSeconds(1).toInstant());
-            case MONTH:
-                return Pair.of(startOfDay.toInstant(), startOfDay.plusMonths(1).minusSeconds(1).toInstant());
-            case YEAR:
-                return Pair.of(startOfDay.toInstant(), startOfDay.plusYears(1).minusSeconds(1).toInstant());
-            default:
-                throw new IllegalArgumentException("Unknown period type.");
-        }
+    /** The first and the last second of the period that starts on that day, by the time of that zone. */
+    public Pair<Instant, Instant> getPeriodDates(LocalDate startDate, ZoneId zone) {
+        LocalDate nextStartDate = switch (this) {
+            case DAY -> startDate.plusDays(1);
+            case MONTH -> startDate.plusMonths(1);
+            case YEAR -> startDate.plusYears(1);
+        };
+        return Pair.of(startDate.atStartOfDay(zone).toInstant(),
+                nextStartDate.atStartOfDay(zone).minusSeconds(1).toInstant());
     }
 }

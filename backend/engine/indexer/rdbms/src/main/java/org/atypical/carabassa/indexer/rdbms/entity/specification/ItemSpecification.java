@@ -27,12 +27,9 @@ import jakarta.persistence.criteria.Subquery;
 import java.math.BigDecimal;
 import java.text.ParseException;
 import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Date;
-import java.util.GregorianCalendar;
 import java.util.List;
 
 public class ItemSpecification implements Specification<IndexedItemEntity> {
@@ -53,11 +50,14 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
     private final Dataset dataset;
     private final SearchCriteria searchCriteria;
     private final Sort sort;
+    private final ZoneId timeZone;
 
-    public ItemSpecification(Dataset dataset, SearchCriteria searchCriteria, Sort sort) {
+    /** The days of the search are the ones of that time zone. */
+    public ItemSpecification(Dataset dataset, SearchCriteria searchCriteria, Sort sort, ZoneId timeZone) {
         this.dataset = dataset;
         this.searchCriteria = searchCriteria;
         this.sort = sort;
+        this.timeZone = timeZone;
     }
 
     @Override
@@ -270,18 +270,14 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
     }
 
     private Pair<Instant, Instant> getPeriodDates(String value) {
-        Instant startDate;
         try {
-            startDate = dateIgnoringTimeZoneToInstant(DateUtils.parseDateStrictly(value, FULL_DATE));
-            return PeriodType.DAY.getPeriodDates(startDate);
+            return PeriodType.DAY.getPeriodDates(parseDate(value, FULL_DATE), timeZone);
         } catch (ParseException e) {
             try {
-                startDate = dateIgnoringTimeZoneToInstant(DateUtils.parseDateStrictly(value, MONTH_DATE));
-                return PeriodType.MONTH.getPeriodDates(startDate);
+                return PeriodType.MONTH.getPeriodDates(parseDate(value, MONTH_DATE), timeZone);
             } catch (ParseException e1) {
                 try {
-                    startDate = dateIgnoringTimeZoneToInstant(DateUtils.parseDateStrictly(value, YEAR_DATE));
-                    return PeriodType.YEAR.getPeriodDates(startDate);
+                    return PeriodType.YEAR.getPeriodDates(parseDate(value, YEAR_DATE), timeZone);
                 } catch (ParseException e2) {
                     throw new IllegalArgumentException(String.format("Error parsing date value %s", value));
                 }
@@ -289,10 +285,8 @@ public class ItemSpecification implements Specification<IndexedItemEntity> {
         }
     }
 
-    private Instant dateIgnoringTimeZoneToInstant(Date date) {
-        Calendar calendar = new GregorianCalendar();
-        calendar.setTime(date);
-        return LocalDateTime.of(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1,
-                calendar.get(Calendar.DAY_OF_MONTH), 0, 0).toInstant(ZoneOffset.UTC);
+    private LocalDate parseDate(String value, String format) throws ParseException {
+        // DateUtils uses the time zone of the JVM
+        return LocalDate.ofInstant(DateUtils.parseDateStrictly(value, format).toInstant(), ZoneId.systemDefault());
     }
 }

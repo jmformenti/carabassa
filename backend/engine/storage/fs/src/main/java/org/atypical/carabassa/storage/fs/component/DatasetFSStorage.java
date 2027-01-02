@@ -348,6 +348,7 @@ public class DatasetFSStorage implements DatasetStorage {
     }
 
     private Path getArchivedPath(IndexedItem item) {
+        // always in UTC, although the searches use another time zone: the files already stored are in these folders
         ZonedDateTime archiveTime = item.getArchiveTimeAsZoned("UTC");
         return Paths.get(getDatasetPath(item.getDataset()).toString(), getTypeDir(item.getType()), ARCHIVED_DIR,
                 String.valueOf(archiveTime.getYear()), String.format("%02d", archiveTime.getMonth().getValue()),

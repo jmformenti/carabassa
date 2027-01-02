@@ -1,6 +1,7 @@
 package org.atypical.carabassa.indexer.rdbms.component;
 
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -27,6 +28,7 @@ import org.atypical.carabassa.indexer.rdbms.entity.specification.ItemSpecificati
 import org.atypical.carabassa.indexer.rdbms.repository.DatasetRepository;
 import org.atypical.carabassa.indexer.rdbms.repository.IndexedItemRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -67,6 +69,9 @@ public class DatasetDbIndexer implements DatasetIndexer {
 
     @PersistenceContext
     private EntityManager em;
+
+    @Value("${carabassa.default-tz}")
+    private ZoneId defaultTimeZone;
 
     @Override
     public IndexedItem addItem(Dataset dataset, IndexedItem item) {
@@ -178,7 +183,7 @@ public class DatasetDbIndexer implements DatasetIndexer {
         Assert.notNull(searchCriteria, "Search criteria can not be null.");
         // the specification sorts the items, because the repository does not know how to sort by a tag
         Page<IndexedItemEntity> page = indexedItemRepository.findAll(
-                new ItemSpecification(dataset, searchCriteria, pageable.getSort()),
+                new ItemSpecification(dataset, searchCriteria, pageable.getSort(), defaultTimeZone),
                 PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
         // the page keeps the order that was asked for, or the link to the next one would lose it
         return new PageImpl<>(new ArrayList<>(page.getContent()), pageable, page.getTotalElements());
