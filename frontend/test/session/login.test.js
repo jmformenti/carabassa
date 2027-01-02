@@ -81,6 +81,23 @@ describe('Login page', () => {
     await vi.waitFor(() => expect(useRouter().currentRoute.value.path).toBe('/dataset/photos'))
   })
 
+  it('logs in when Enter is pressed in the password field', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, {
+      token: 'h.e30.s', username: 'alice', role: 'USER', defaultDataset: 'photos'
+    }))
+    await mountLogin()
+    await wrapper.find('input[name="username"]').setValue('alice')
+    await wrapper.find('input[name="password"]').setValue('secret')
+
+    // Enter submits the form through its submit button: the button has to be inside it
+    expect(wrapper.find('form button[type="submit"]').exists()).toBe(true)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(loginCalls()).toHaveLength(1)
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.path).toBe('/dataset/photos'))
+  })
+
   it('opens the home page after logging in when there is no default dataset', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, {
       token: 'h.e30.s',
